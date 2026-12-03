@@ -581,12 +581,13 @@ function tidyTitle(kind, title, artist) {
   }
   return { title, artist: artist || 'Unknown artist' };
 }
-async function addLink(raw) {
-  const L = parseLink(raw); if (L.error) { toast(L.error, 3500); return null; }
+async function addLink(raw, opt = {}) {
+  const say = (m, ms) => { if (!opt.quiet) toast(m, ms); };
+  const L = parseLink(raw); if (L.error) { say(L.error, 3500); return null; }
   const sig = 'link:' + L.canon;
-  const dup = S.songs.find((x) => x.sig === sig); if (dup) { toast('Already in your library'); return dup; }
-  if (!navigator.onLine) { toast('You need internet to add a link'); return null; }
-  toast('Looking up the song…', 0);
+  const dup = S.songs.find((x) => x.sig === sig); if (dup) { say('Already in your library'); return dup; }
+  if (!navigator.onLine) { say('You need internet to add a link'); return null; }
+  say('Looking up the song…', 0);
   let info;
   try {
     const api = L.kind === 'soundcloud' ? 'https://soundcloud.com/oembed?format=json&url=' : 'https://www.youtube.com/oembed?format=json&url=';
@@ -594,20 +595,56 @@ async function addLink(raw) {
     info = await r.json();
   } catch (e) {
     console.warn(e);
-    toast(L.kind === 'soundcloud' ? 'Couldn’t find that song. Make sure it’s public on SoundCloud.' : 'Couldn’t find that video. It may be private or blocked from other sites.', 4000);
+    say(L.kind === 'soundcloud' ? 'Couldn’t find that song. Make sure it’s public on SoundCloud.' : 'Couldn’t find that video. It may be private or blocked from other sites.', 4000);
     return null;
   }
-  if (L.kind === 'soundcloud') { const src = (String(info.html || '').match(/api\.soundcloud\.com%2F(tracks|playlists)%2F/) || [])[1]; if (src === 'playlists') { toast('That’s a SoundCloud playlist. Add its songs one at a time.', 3500); return null; } }
-  const { title, artist } = tidyTitle(L.kind, info.title, info.author_name);
+  if (L.kind === 'soundcloud') { const src = (String(info.html || '').match(/api\.soundcloud\.com%2F(tracks|playlists)%2F/) || [])[1]; if (src === 'playlists') { say('That’s a SoundCloud playlist. Add its songs one at a time.', 3500); return null; } }
+  let { title, artist } = tidyTitle(L.kind, info.title, info.author_name);
+  if (opt.title) title = opt.title; if (opt.artist) artist = opt.artist;
   const cover = info.thumbnail_url ? info.thumbnail_url.replace(/hqdefault\.jpg$/, 'hqdefault.jpg') : null;
   const song = { id: uid(), sig, title, artist, album: '', duration: 0, size: 0, added: Date.now(), plays: 0, lastPlayed: 0, fav: false, hasCover: false, cover, source: L.kind, link: L.canon, ytId: L.ytId || null };
   await idb.put('songs', song); S.songs.push(song); if (cover) covers.set(song.id, cover);
-  renderLibrary(); toast('Added “' + title + '”');
+  renderLibrary(); say('Added “' + title + '”');
   return song;
 }
+// Add many links at once. items: [{ url, title?, artist? }]. Optionally gathers them into a playlist.
+async function addManyLinks(items, playlistName) {
+  if (!navigator.onLine) { toast('You need internet to add links'); return; }
+  const added = []; let failed = 0;
+  for (let i = 0; i < items.length; i++) {
+    toast(`Adding ${i + 1} of ${items.length}…`, 0);
+    const it = items[i];
+    try { const s = await addLink(it.url, { quiet: true, title: it.title, artist: it.artist }); if (s) added.push(s); else failed++; } catch (e) { console.error(e); failed++; }
+  }
+  let pl = null;
+  if (playlistName && added.length) {
+    pl = S.playlists.find((p) => p.name === playlistName);
+    if (!pl) { pl = { id: uid(), name: playlistName, songIds: [], created: Date.now() }; S.playlists.push(pl); }
+    for (const s of added) if (!pl.songIds.includes(s.id)) pl.songIds.push(s.id);
+    await idb.put('playlists', pl);
+  }
+  renderAll();
+  toast(`Added ${added.length} song${added.length === 1 ? '' : 's'}${pl ? ' to “' + pl.name + '”' : ''}${failed ? ` · ${failed} couldn’t be added` : ''}`, 4500);
+  return pl;
+}
+// One-tap import links: …/wavehouse/#import=<base64url JSON {name, songs:[[url,title,artist],…]}>
+function b64urlDecode(str) { const b = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0))); }
+async function checkImportLink() {
+  const m = location.hash.match(/^#import=([\w-]+)/); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  let data; try { data = JSON.parse(b64urlDecode(m[1])); } catch { toast('That import link looks broken'); return; }
+  const songs = (data.songs || []).map((x) => (Array.isArray(x) ? { url: x[0], title: x[1], artist: x[2] } : x)).filter((x) => x && x.url);
+  if (!songs.length) return;
+  const name = (data.name || '').trim();
+  if (!confirm(`Add ${songs.length} songs${name ? ` and make the playlist “${name}”` : ''}?\n\nThey play from SoundCloud or YouTube, so they need internet.`)) return;
+  const pl = await addManyLinks(songs, name || null);
+  if (pl) { setTab('playlists'); openPl(pl.id); }
+}
 async function askLink() {
-  const raw = prompt('Paste a SoundCloud or YouTube song link\n(In SoundCloud or YouTube tap Share, then Copy link)', '');
-  if (raw && raw.trim()) addLink(raw);
+  const raw = prompt('Paste a SoundCloud or YouTube song link (or several, separated by spaces)\n(In SoundCloud or YouTube tap Share, then Copy link)', '');
+  if (!raw || !raw.trim()) return;
+  const urls = raw.match(/https?:\/\/[^\s<>"']+/g) || [raw.trim()];
+  if (urls.length > 1) addManyLinks(urls.map((url) => ({ url }))); else addLink(urls[0]);
 }
 
 /* ---------- library view ---------- */
@@ -1331,6 +1368,8 @@ async function init() {
     const i = want ? S.queue.findIndex((t) => t.key === want.key) : -1;
     if (i >= 0) await loadTrack(i, false, st.time || 0); else if (S.queue.length) { S.idx = 0; await loadTrack(0, false); }
   }
+  checkImportLink();
+  addEventListener('hashchange', checkImportLink);
   if (ls.get('fx', false)) { fxOn = true; renderFx(); $('#x-fx').classList.add('on'); /* graph is built on first play gesture */ }
   updateUI();
 }
