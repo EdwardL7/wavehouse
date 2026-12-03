@@ -307,6 +307,7 @@ kbd{background:var(--s3);border-radius:5px;padding:1px 6px;font:12px ui-monospac
     <button id="x-fx"><svg class="st" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Effects</button>
     <button id="x-queue"><svg class="st" viewBox="0 0 24 24"><path d="M3 6h13M3 12h13M3 18h9M17 14l4 3-4 3z"/></svg>Queue</button>
   </div>
+  <div class="note" id="drm-note" hidden style="border-color:rgba(255,93,93,.4);background:rgba(255,93,93,.08);color:var(--fg)"><b>This browser can’t play protected songs.</b> Many label releases on SoundCloud are copy-protected. Open Wavehouse in <b>Safari</b> or <b>Chrome</b> instead (the browser inside other apps often can’t play them). Or <a href="#" id="drm-open">open this song in SoundCloud</a>.</div>
   <div class="note" id="link-note" hidden>This song plays through its official <span id="link-src">SoundCloud</span> player, so it needs internet and sound quality is set by that service. If it doesn’t start, tap play inside the player. On iPhone it stops when the screen locks. Effects and speed work on saved songs only.</div>
   <div class="panel card" id="p-fx">
     <div class="switch"><div><b>Sound effects</b><div class="muted small">Equalizer and visualizer</div></div><button class="tog" id="fx-tog" aria-label="Turn effects on or off"></button></div>
@@ -894,6 +895,7 @@ function updateUI() {
   const t = current(); const playing = !P.paused && !!t;
   const isLink = !!(t && t.link);
   $('#np-stage').hidden = isLink; $('#link-note').hidden = !isLink;
+  $('#drm-note').hidden = !(isLink && t.kind === 'soundcloud' && S.noDrm);
   if (isLink) $('#link-src').textContent = t.kind === 'youtube' ? 'YouTube' : 'SoundCloud';
   $('#mini').classList.toggle('on', !!t);
   $('#m-play').innerHTML = playing ? IC.pause : IC.play; $('#m-play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
@@ -1334,6 +1336,17 @@ async function init() {
 }
 // Effects need a user gesture to start audio processing; build lazily on first play if they were on.
 audio.addEventListener('play', () => { if (fxOn && !actx) { buildGraph(); applyEq(); } if (actx && actx.state === 'suspended') actx.resume(); });
+// Detect browsers with no copy-protection support (some in-app browsers), so protected SoundCloud songs can explain themselves.
+(async () => {
+  if (window.WebKitMediaKeys || window.ApplePaySession) { S.noDrm = false; return; } // Safari (iPhone/Mac) supports protected audio
+  if (!navigator.requestMediaKeySystemAccess) { S.noDrm = true; return updateUI(); }
+  const cfg = [{ initDataTypes: ['cenc', 'sinf', 'skd'], audioCapabilities: [{ contentType: 'audio/mp4;codecs="mp4a.40.2"' }] }];
+  for (const ks of ['com.widevine.alpha', 'com.apple.fps', 'com.apple.fps.1_0', 'com.microsoft.playready']) {
+    try { await navigator.requestMediaKeySystemAccess(ks, cfg); S.noDrm = false; return; } catch {}
+  }
+  S.noDrm = true; updateUI();
+})();
+$('#drm-open').addEventListener('click', (e) => { e.preventDefault(); const t = current(); if (t && t.link) window.open(t.link, '_blank', 'noopener'); });
 addEventListener('online', () => { if (S.tab === 'discover' && !$('#ia-results').children.length) iaSearch(true); });
 init();
 
