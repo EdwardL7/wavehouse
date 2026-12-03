@@ -82,6 +82,10 @@ h2{font-size:19px;margin:22px 0 10px;letter-spacing:-.01em}
 .tile .t{font-size:14px;margin-top:7px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .tile .s{font-size:12px}
 .tile:active{opacity:.7}
+.seg{display:flex;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:3px;margin:0 0 14px}
+.seg button{flex:1;height:34px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mut)}
+.seg button.on{background:var(--s3);color:var(--fg)}
+.addb.on{color:var(--c2)}
 .back{display:inline-flex;align-items:center;gap:4px;color:var(--c2);font-weight:600;margin:2px 0 12px}
 .back svg{width:20px;height:20px}
 .alb{display:flex;gap:16px;align-items:flex-end;margin-bottom:6px}
@@ -200,9 +204,13 @@ kbd{background:var(--s3);border-radius:5px;padding:1px 6px;font:12px ui-monospac
 
   <!-- DISCOVER -->
   <section id="v-discover" class="view">
-    <div id="ia-browse">
+    <div id="disc-top">
       <div class="top"><h1>Discover</h1></div>
-      <p class="muted small" style="margin:-6px 0 12px">Free, legal music from the Internet Archive. Stream it, or save it to play with no internet.</p>
+      <div class="seg" id="disc-seg"><button data-s="picks" class="on">Picks for you</button><button data-s="free">Free downloads</button></div>
+    </div>
+    <div id="picks"></div>
+    <div id="ia-browse" hidden>
+      <p class="muted small" style="margin:-2px 0 12px">Free, legal music from the Internet Archive. Stream it, or save it to play with no internet.</p>
       <form class="search" id="ia-form"><svg class="st" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ia-q" type="search" placeholder="Search free music" autocomplete="off" enterkeyhint="search"></form>
       <div class="chips" id="ia-chips"></div>
       <div id="ia-results" class="grid"></div>
@@ -411,7 +419,7 @@ const S = {
   queue: [], order: null, idx: -1,
   shuffle: ls.get('shuffle', false), repeat: ls.get('repeat', 'off'), rate: ls.get('rate', 1),
   eq: ls.get('eq', [0, 0, 0, 0, 0]), preset: ls.get('preset', 'Flat'),
-  sleepAt: 0, sleepEnd: false, openPl: null, hq: ls.get('hq', false),
+  sleepAt: 0, sleepEnd: false, openPl: null, disc: 'picks', hq: ls.get('hq', false),
 };
 const covers = new Map(); // song id -> object URL
 const byId = (id) => S.songs.find((s) => s.id === id);
@@ -604,6 +612,7 @@ async function addLink(raw, opt = {}) {
   const cover = info.thumbnail_url ? info.thumbnail_url.replace(/hqdefault\.jpg$/, 'hqdefault.jpg') : null;
   const song = { id: uid(), sig, title, artist, album: '', duration: 0, size: 0, added: Date.now(), plays: 0, lastPlayed: 0, fav: false, hasCover: false, cover, source: L.kind, link: L.canon, ytId: L.ytId || null };
   await idb.put('songs', song); S.songs.push(song); if (cover) covers.set(song.id, cover);
+  S.queue = S.queue.map((t) => (t.key === sig ? libTrack(song) : t)); if (S.order) S.order = S.order.map((t) => (t.key === sig ? libTrack(song) : t));
   renderLibrary(); say('Added “' + title + '”');
   return song;
 }
@@ -922,7 +931,7 @@ addEventListener('pagehide', saveState);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveState(); });
 
 function saveState() {
-  const ser = (t) => ({ key: t.key, lib: t.lib || null, url: t.url || null, title: t.title, artist: t.artist, album: t.album || '', cover: t.lib ? null : t.cover || null, duration: t.duration || 0, ia: t.ia || null });
+  const ser = (t) => ({ key: t.key, lib: t.lib || null, url: t.url || null, title: t.title, artist: t.artist, album: t.album || '', cover: t.lib ? null : t.cover || null, duration: t.duration || 0, ia: t.ia || null, kind: t.kind || null, link: t.link || null, ytId: t.ytId || null });
   const q = S.queue.slice(Math.max(0, S.idx - 200), S.idx + 300);
   ls.set('state', { queue: q.map(ser), idx: S.idx - Math.max(0, S.idx - 200), time: P.time || 0 });
 }
@@ -987,6 +996,7 @@ $('#np-fav').onclick = () => { const t = current(); const s = t && t.lib && byId
 $('#np-more').onclick = () => {
   const t = current(); if (!t) return; const s = t.lib && byId(t.lib);
   if (s) return songMenu(s);
+  if (t.link) return menu(t.title, [{ label: 'Add to my library', icon: IC.plus, fn: () => addLink(t.link, { title: t.title, artist: t.artist }).then(() => { renderAll(); renderPicks(); }) }]);
   menu(t.title, [{ label: 'Save offline', icon: IC.dl, fn: () => t.ia && saveIA(t.ia).then(() => renderAll()).catch((e) => toast('Save failed: ' + e.message)) }]);
 };
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -1125,6 +1135,41 @@ function drawViz() {
 }
 audio.addEventListener('play', startViz);
 
+/* ---------- Picks: hand-picked songs, played from the artists' and labels' official SoundCloud pages ---------- */
+const PICKS = [{"name": "Classic house anthems", "desc": "90s club classics, straight from the artists and labels", "songs": [["https://soundcloud.com/crystal-waters-official/gypsy-woman-shes-homeless-2", "Gypsy Woman (She's Homeless)", "Crystal Waters", "https://i1.sndcdn.com/artworks-gkMwmC5Epg7J-0-t300x300.jpg"], ["https://soundcloud.com/cece-peniston/finally-1", "Finally", "CeCe Peniston", "https://i1.sndcdn.com/artworks-VsFsr0BdnjJl-0-t300x300.jpg"], ["https://soundcloud.com/livin-joy-official/dreamer", "Dreamer", "Livin' Joy", "https://i1.sndcdn.com/artworks-Ri9EIvQmjFpt-0-t300x300.jpg"], ["https://soundcloud.com/stardust47685/stardust-music-sounds-better-1", "Music Sounds Better With You", "Stardust", "https://i1.sndcdn.com/artworks-JQp3GFmcYsBU-0-t300x300.jpg"], ["https://soundcloud.com/modjo-official/lady-hear-me-tonight-1", "Lady (Hear Me Tonight)", "Modjo", "https://i1.sndcdn.com/artworks-hlYtT1pht8LW-0-t300x300.jpg"], ["https://soundcloud.com/kings-of-tomorrow-official/finally-4", "Finally (feat. Julie McKnight)", "Kings of Tomorrow", "https://i1.sndcdn.com/artworks-gtyyKDqlSq1c-0-t300x300.jpg"], ["https://soundcloud.com/mousset/horny-mousse-t-s-extended-mix", "Horny '98 (Extended Mix)", "Mousse T., Hot 'n' Juicy", "https://i1.sndcdn.com/artworks-nbV8ZedJhQRD-0-t300x300.jpg"], ["https://soundcloud.com/inner-city-official/inner-city-good-life-2017", "Good Life", "Inner City", "https://i1.sndcdn.com/artworks-dvX4gSlMxYGh-0-t300x300.jpg"], ["https://soundcloud.com/blackboxhouse/ride-on-time", "Ride on Time", "Black Box", "https://i1.sndcdn.com/artworks-1gFd5x2PUr3a-0-t300x300.jpg"]]}, {"name": "New house hits", "desc": "The festival and club hits of the last few years", "songs": [["https://soundcloud.com/fredagain/marea-weve-lost-dancing-featuring-the-blessed-madonna", "Marea (we've lost dancing)", "Fred again.., The Blessed Madonna", "https://i1.sndcdn.com/artworks-4n6UG3VIiRjP-0-t300x300.jpg"], ["https://soundcloud.com/johnsummit/where-you-are", "Where You Are", "John Summit, HAYLA", "https://i1.sndcdn.com/artworks-jRIwKGm4sD2O-0-t300x300.jpg"], ["https://soundcloud.com/domdolla/saving-up", "Saving Up", "Dom Dolla", "https://i1.sndcdn.com/artworks-CL5QHo3m5apo-0-t300x300.jpg"], ["https://soundcloud.com/chrislake/chris-lake-turn-off-the-lights-ft-alexis-roberts-1", "Turn Off The Lights", "Chris Lake, Alexis Roberts", "https://i1.sndcdn.com/artworks-000309694992-ul8cpv-t300x300.jpg"], ["https://soundcloud.com/fish-tales/fisher-losing-it", "Losing It", "FISHER", "https://i1.sndcdn.com/artworks-000373455918-gmn9w4-t300x300.jpg"], ["https://soundcloud.com/marckinchen/17-1", "17", "MK", "https://i1.sndcdn.com/artworks-CaIfak3GsjGM-0-t300x300.jpg"], ["https://soundcloud.com/realmaup/drugs-from-amsterdam", "Drugs From Amsterdam", "Mau P", "https://i1.sndcdn.com/artworks-iYED78ZaMnfN-0-t300x300.jpg"], ["https://soundcloud.com/oddmob/left-to-right-extended", "Left To Right (Extended)", "Odd Mob", "https://i1.sndcdn.com/artworks-mZahDULsfzJwlwH0-6l6IyA-t300x300.jpg"], ["https://soundcloud.com/prospauk/want-need-love", "Want Need Love", "Prospa", "https://i1.sndcdn.com/artworks-BJwTMrzjt1PD-0-t300x300.jpg"], ["https://soundcloud.com/prospauk/prayer", "Prayer", "Prospa", "https://i1.sndcdn.com/artworks-5wcGeJ1mQ7s5-0-t300x300.jpg"]]}, {"name": "Afro & melodic house", "desc": "Warm, deep and hypnotic, like Black Coffee and Keinemusik", "songs": [["https://soundcloud.com/adam-port/adam-port-stryv-move-extended", "Move (Extended)", "Adam Port, Stryv, Malachiii", "https://i1.sndcdn.com/artworks-c1Bea61CmZ6Do0eQ-ymTwBQ-t300x300.jpg"], ["https://soundcloud.com/keinemusik/keinemusik-rampa-me-adam-port-say-what-feat-chuala", "Say What (feat. Chuala)", "Keinemusik", "https://i1.sndcdn.com/artworks-GPkwGxzAdgroyqJv-4U0LyA-t300x300.jpg"], ["https://soundcloud.com/noartmusic/anotr-abel-balder-relax-my", "Relax My Eyes", "ANOTR, Abel Balder", "https://i1.sndcdn.com/artworks-aHK8sIM6CiQi-0-t300x300.jpg"], ["https://soundcloud.com/realblackcoffee/drive-feat-delilah-montagu", "Drive (feat. Delilah Montagu)", "Black Coffee, David Guetta", "https://i1.sndcdn.com/artworks-WrQMXd4GO877-0-t300x300.jpg"], ["https://soundcloud.com/realblackcoffee/superman", "Superman (feat. Bucie)", "Black Coffee", "https://i1.sndcdn.com/artworks-S2BON5mOHRvi-0-t300x300.jpg"], ["https://soundcloud.com/circolocorecords/mochakk-jealous", "Jealous", "Mochakk", "https://i1.sndcdn.com/artworks-NTFqV0YP1NE3pTj0-z1PPaA-t300x300.jpg"], ["https://soundcloud.com/ben-bohmer/beyond-beliefs", "Beyond Beliefs", "Ben Böhmer", "https://i1.sndcdn.com/artworks-0496nXhA5gp9pIHL-GkLeuw-t300x300.jpg"], ["https://soundcloud.com/rufusdusol/on-my-knees", "On My Knees", "RÜFÜS DU SOL", "https://i1.sndcdn.com/artworks-zTlZ5OZDpYls-0-t300x300.jpg"]]}, {"name": "UK garage", "desc": "Skippy beats and big vocals, old school and new", "songs": [["https://soundcloud.com/mj-cole/sincere-2", "Sincere", "MJ Cole", "https://i1.sndcdn.com/artworks-Qli1HLEut7ZZ-0-t300x300.jpg"], ["https://soundcloud.com/dj-luck-official/a-little-bit-of-luck", "A Little Bit Of Luck", "DJ Luck & MC Neat", "https://i1.sndcdn.com/artworks-aqYD8INgnv4K-0-t300x300.jpg"], ["https://soundcloud.com/sammyvirji/if-u-need-it", "If U Need It", "Sammy Virji", "https://i1.sndcdn.com/artworks-z3uoSVyyeKSG-0-t300x300.jpg"], ["https://soundcloud.com/interplanetary-criminal/slow-burner-extended", "Slow Burner", "Interplanetary Criminal", "https://i1.sndcdn.com/artworks-gC06x9honUvFzPKR-zqYRDQ-t300x300.jpg"]]}];
+const pickSig = (url) => 'link:' + url;
+const pickLib = (url) => S.songs.find((x) => x.sig === pickSig(url));
+const pickTrack = ([url, title, artist, cover]) => { const s = pickLib(url); return s ? libTrack(s) : { key: pickSig(url), link: url, kind: 'soundcloud', title, artist, album: '', cover: cover || null, duration: 0 }; };
+function renderPicks() {
+  const box = $('#picks'); if (!box || box.hidden) return;
+  const cur = current();
+  box.innerHTML = '<p class="muted small" style="margin:-2px 0 4px">Hand-picked house music, played from the artists’ and labels’ own SoundCloud pages. Tap a song to listen, then <b>+</b> to keep it in your library. Needs internet.</p>' +
+    PICKS.map((sec, si) => {
+      const all = sec.songs.every(([u]) => pickLib(u));
+      return `<h2>${esc(sec.name)}</h2><div class="muted small" style="margin-top:-6px">${esc(sec.desc)}</div>
+      <div class="bar"><button class="pill grad" data-pplay="${si}">${IC.play}Play all</button><button class="pill" data-padd="${si}"${all ? ' disabled' : ''}>${all ? IC.check + 'All added' : IC.plus + 'Add all'}</button><span class="muted">${sec.songs.length} songs</span></div>
+      <div class="list">${sec.songs.map(([u, t, a, c], i) => {
+        const s = pickLib(u); const playing = cur && (cur.key === pickSig(u) || (s && cur.lib === s.id));
+        return `<div class="row${playing ? ' playing' : ''}" data-ps="${si}" data-pi="${i}"><div class="art">${artHTML(c)}</div><div class="meta"><div class="t">${esc(t)}</div><div class="s">${esc(a)}</div></div>${s ? `<span class="ib addb on" title="In your library">${IC.check}</span>` : `<button class="ib addb" aria-label="Add to library">${IC.plus}</button>`}</div>`;
+      }).join('')}</div>`;
+    }).join('');
+}
+$('#disc-seg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-s]'); if (!b) return; S.disc = b.dataset.s;
+  $$('#disc-seg button').forEach((x) => x.classList.toggle('on', x === b));
+  $('#picks').hidden = S.disc !== 'picks'; $('#ia-browse').hidden = S.disc !== 'free';
+  if (S.disc === 'picks') renderPicks(); else if (!$('#ia-results').children.length) iaSearch(true);
+});
+$('#picks').addEventListener('click', async (e) => {
+  const pp = e.target.closest('[data-pplay]'); if (pp) { const sec = PICKS[+pp.dataset.pplay]; return playList(sec.songs.map(pickTrack), 0, false); }
+  const pa = e.target.closest('[data-padd]');
+  if (pa) { const sec = PICKS[+pa.dataset.padd]; pa.disabled = true; await addManyLinks(sec.songs.filter(([u]) => !pickLib(u)).map(([url, title, artist]) => ({ url, title, artist })), sec.name); renderPicks(); return; }
+  const row = e.target.closest('[data-ps]'); if (!row) return;
+  const sec = PICKS[+row.dataset.ps], i = +row.dataset.pi, [url, title, artist] = sec.songs[i];
+  if (e.target.closest('.addb')) { if (!pickLib(url)) { await addLink(url, { title, artist }); renderPicks(); } return; }
+  playList(sec.songs.map(pickTrack), i, false);
+});
+
 /* ---------- Discover (Internet Archive) ---------- */
 const GENRES = [['Popular', ''], ['Jazz', 'subject:jazz'], ['Classical', 'subject:classical'], ['Rock', 'subject:rock'], ['Electronic', 'subject:electronic'], ['Hip hop', 'subject:"hip hop"'], ['Blues', 'subject:blues'], ['Folk', 'subject:folk'], ['Ambient', 'subject:ambient'], ['Lo-fi', 'subject:"lo-fi"'], ['Live concerts', 'collection:etree'], ['78 rpm records', 'collection:78rpm']];
 const IA = { genre: 0, q: '', page: 1, loading: false, album: null, coverP: new Map() };
@@ -1165,7 +1210,7 @@ function trackNo(f) { const n = parseInt(String(f.track || '').split('/')[0], 10
 function parseLen(v) { if (v == null) return 0; const s = String(v); if (s.includes(':')) return s.split(':').reduce((a, x) => a * 60 + parseFloat(x || 0), 0); return parseFloat(s) || 0; }
 const first = (v) => (Array.isArray(v) ? v[0] : v) || '';
 async function openAlbum(id) {
-  $('#ia-browse').hidden = true; const box = $('#ia-album'); box.hidden = false;
+  $('#ia-browse').hidden = true; $('#disc-top').hidden = true; const box = $('#ia-album'); box.hidden = false;
   box.innerHTML = `<button class="back" id="ia-back">${IC.back}Discover</button><div class="loading"><span class="spin"></span></div>`;
   scrollTo(0, 0);
   try {
@@ -1216,7 +1261,7 @@ function renderAlbum() {
     }).join('')}</div>`;
 }
 $('#ia-album').addEventListener('click', async (e) => {
-  if (e.target.closest('#ia-back')) { $('#ia-album').hidden = true; $('#ia-browse').hidden = false; IA.album = null; return; }
+  if (e.target.closest('#ia-back')) { $('#ia-album').hidden = true; $('#ia-browse').hidden = false; $('#disc-top').hidden = false; IA.album = null; return; }
   const A = IA.album; if (!A) return;
   if (e.target.closest('#ia-playall')) return playList(A.items.map(iaTrack), 0, false);
   if (e.target.closest('#ia-saveall')) {
@@ -1344,13 +1389,13 @@ function setTab(tab) {
   S.tab = tab;
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'v-' + tab));
   $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-  if (tab === 'discover' && !$('#ia-results').children.length && !IA.album) iaSearch(true);
+  if (tab === 'discover') { renderPicks(); if (S.disc === 'free' && !$('#ia-results').children.length && !IA.album) iaSearch(true); }
   if (tab === 'settings') renderSettings();
   if (tab === 'playlists') renderPlaylists();
   scrollTo(0, 0);
 }
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
-function renderAll() { renderLibrary(); renderPlaylists(); if (IA.album) renderAlbum(); renderQueue(); if (S.tab === 'settings') renderSettings(); updateUI(); }
+function renderAll() { renderLibrary(); renderPlaylists(); if (S.tab === 'discover') renderPicks(); if (IA.album) renderAlbum(); renderQueue(); if (S.tab === 'settings') renderSettings(); updateUI(); }
 
 async function init() {
   try {

@@ -3,7 +3,8 @@
 A music player you install from the web onto your iPhone or Mac. It plays your own music files and free, legal music from the [Internet Archive](https://archive.org/details/audio). It works with no internet.
 
 - **Library**: add songs from Files (iPhone) or Finder (Mac, including whole folders or drag-and-drop). Songs are saved inside the app on that device.
-- **Discover**: search free music on the Internet Archive, stream it, or save it for offline listening. A **High quality** setting picks lossless FLAC or 320 kbps MP3 when an album has them.
+- **Discover → Picks for you**: 31 hand-picked house songs (classic anthems, new hits, afro & melodic house, UK garage) from the artists' and labels' official SoundCloud pages. Tap to listen, **+** to keep one, or **Add all** for a whole group.
+- **Discover → Free downloads**: search free music on the Internet Archive, stream it, or save it for offline listening. A **High quality** setting picks lossless FLAC or 320 kbps MP3 when an album has them.
 - **Links**: paste a SoundCloud or YouTube song link. It plays through that service's official player (needs internet) and mixes into your playlists.
 - **Player**: queue, shuffle, repeat, speed, sleep timer, lock-screen controls, equalizer and visualizer.
 - **Playlists**: make, rename, delete and play them.
