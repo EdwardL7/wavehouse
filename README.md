@@ -10,6 +10,9 @@ A music player you install from the web onto your iPhone or Mac. It plays your o
 - **Search**: instant results for songs, artists and playlists. Press `/` on a Mac to jump to it.
 - **Playlists**: make, rename, delete, play, and drag ☰ to reorder playlists and the songs inside them.
 - **Recently played** row and **Favorites** in Library.
+- **Now Playing** shows a spinning vinyl record with the cover on its label and a tone arm that drops on when music plays.
+- **Swipe (iPhone)**: swipe the mini-player or record left/right to skip; swipe a song left for Play next, right for Add to queue.
+- **Books**: add a PDF and it's read out loud with the device's own voices (pick voice and speed, tap any sentence to jump, remembers your place). Uses Mozilla's PDF.js in `vendor/pdfjs` (Apache 2.0).
 - **Keyboard (Mac)**: Space play/pause, ← → seek, Shift + ← → skip, ↑ ↓ volume.
 
 Each device keeps its own library. Nothing is uploaded anywhere.
@@ -22,6 +25,8 @@ Each device keeps its own library. Nothing is uploaded anywhere.
 | `sw.js` | Lets the app open with no internet |
 | `manifest.json` | App name and icons for "Add to Home Screen" |
 | `icon.svg`, `icon-192.png`, `icon-512.png` | App icons (`make_icons.py` redraws the PNGs) |
+| `lists/*.json` | Ready-made playlists for one-tap import (`#list=country`, `#list=house`, `#list=cartel`) |
+| `vendor/pdfjs/` | Mozilla PDF.js, used to read text from PDFs for Books |
 
 ## Run it on your computer
 

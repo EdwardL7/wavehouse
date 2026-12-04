@@ -292,7 +292,44 @@ kbd{background:var(--s3);border-radius:6px;padding:1px 6px;font:12px ui-monospac
 }
 @media(max-width:899px){#np .npleft,#np .npright{display:contents}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-[data-pl] .art::after,.qrow .art::after{display:none}
+[data-pl] .art::after,.qrow .art::after,[data-bk] .art::after{display:none}
+/* spinning vinyl record */
+.stage{aspect-ratio:1}
+.vinyl{position:absolute;inset:3%;border-radius:50%;background:repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.045) 0 1px,transparent 1.5px 3.5px),radial-gradient(circle at 50% 50%,#1c1b22 0 62%,#0d0c11 63% 99%,#2a2833 100%);box-shadow:0 40px 80px -24px rgba(var(--a1),.6),0 24px 60px rgba(0,0,0,.65),inset 0 0 0 2px rgba(255,255,255,.05);animation:rot 2.4s linear infinite;animation-play-state:paused}
+.stage.playing .vinyl{animation-play-state:running}
+.stage::after{content:"";position:absolute;inset:3%;border-radius:50%;pointer-events:none;background:conic-gradient(from 20deg,transparent 0 8%,rgba(255,255,255,.13) 13%,transparent 19% 50%,rgba(255,255,255,.09) 62%,transparent 68%);mix-blend-mode:screen}
+.label{position:absolute;inset:31%;border-radius:50%;overflow:hidden;display:grid;place-items:center;color:rgba(255,255,255,.85);background:linear-gradient(135deg,rgb(var(--a1)),rgb(var(--a2)));box-shadow:0 0 0 4px rgba(0,0,0,.35),0 0 0 6px rgba(255,255,255,.04)}
+.label img{width:100%;height:100%;object-fit:cover;display:block;animation:fadeIn .6s var(--ease)}
+.label svg{width:34%;height:34%}
+.label::after{content:"";position:absolute;width:9%;height:9%;border-radius:50%;background:#0b0a0f;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
+.arm{position:absolute;right:-3%;top:-4%;width:30%;transform-origin:78% 11%;transform:rotate(-32deg);transition:transform .9s var(--ease);filter:drop-shadow(0 8px 12px rgba(0,0,0,.6));z-index:2;pointer-events:none}
+.stage.playing .arm{transform:rotate(0)}
+.arm svg{width:100%;height:auto;display:block}
+#mini .art{transition:border-radius .5s var(--ease)}
+#mini.playing .art{border-radius:50%;animation:rot 5s linear infinite}
+#mini.playing .art::before{content:"";position:absolute;inset:0;margin:auto;width:16%;height:16%;border-radius:50%;background:#0b0a0f;box-shadow:0 0 0 2px rgba(255,255,255,.2);z-index:1}
+.embed.sc{aspect-ratio:auto;height:122px;border-radius:16px;margin-top:18px}
+/* swipe gestures */
+.list{position:relative}
+.row.swiping{z-index:1;background:var(--solid);transition:none}
+.swhint{position:absolute;left:0;right:0;border-radius:14px;display:flex;align-items:center;padding:0 20px;font-weight:700;font-size:14px;gap:8px;color:#fff;z-index:0;pointer-events:none}
+.swhint.next{justify-content:flex-end;background:linear-gradient(90deg,transparent,var(--c1))}
+.swhint.queue{background:linear-gradient(90deg,#7c4dff,transparent)}
+.swhint svg{width:18px;height:18px}
+.swhint.go{filter:brightness(1.25)}
+#mini.swipe{transition:none}
+/* books */
+.bk-cover{width:50px;height:50px;border-radius:9px;display:flex;align-items:flex-end;padding:5px;font-size:7px;font-weight:800;line-height:1.1;color:#fff;overflow:hidden;background:linear-gradient(150deg,hsl(var(--h) 70% 55%),hsl(calc(var(--h) + 50) 60% 28%));box-shadow:inset 3px 0 0 rgba(0,0,0,.25),0 4px 14px rgba(0,0,0,.35);flex:none}
+.bk-hero{display:flex;gap:18px;align-items:flex-end;margin:4px 0 16px}
+.bk-hero .bk-cover{width:120px;height:160px;border-radius:12px;font-size:14px;padding:12px;box-shadow:inset 6px 0 0 rgba(0,0,0,.25),0 24px 50px -16px rgba(0,0,0,.8)}
+.bk-hero h1{font-size:24px;line-height:1.15;word-break:break-word}
+.bk-prog{height:4px;border-radius:9px;background:var(--s3);margin-top:6px;overflow:hidden}.bk-prog i{display:block;height:100%;background:var(--c1)}
+.bk-text{font-size:17px;line-height:1.65;max-height:46vh;overflow-y:auto;color:var(--mut)}
+.bk-text span{cursor:pointer;border-radius:6px;transition:background-color .3s,color .3s}
+.bk-text span:hover{color:var(--fg)}
+.bk-text span.on{color:var(--fg);background:rgba(255,107,61,.22);box-shadow:0 0 0 3px rgba(255,107,61,.22)}
+.bk-ctrls{justify-content:center;gap:26px}
+.bk-ctrls .ib{color:var(--fg)}
 </style>
 </head>
 <body>
@@ -344,6 +381,17 @@ kbd{background:var(--s3);border-radius:6px;padding:1px 6px;font:12px ui-monospac
       <div id="pl-list" class="list"></div>
     </div>
     <div id="pl-detail" hidden></div>
+  </section>
+
+  <!-- BOOKS -->
+  <section id="v-books" class="view">
+    <div id="bk-home">
+      <div class="top"><h1>Books</h1><button id="bk-add" class="pill grad"><svg viewBox="0 0 24 24"><path d="M11 5h2v14h-2z M5 11h14v2H5z"/></svg>Add PDF</button></div>
+      <input type="file" id="bk-in" accept="application/pdf,.pdf" hidden>
+      <p class="muted small" style="margin-top:-6px">Add a PDF and Wavehouse reads it out loud, like an audiobook. It remembers where you stopped. Works with no internet.</p>
+      <div id="bk-list" class="list"></div>
+    </div>
+    <div id="bk-reader" hidden></div>
   </section>
 
   <!-- SETTINGS -->
@@ -414,6 +462,7 @@ kbd{background:var(--s3);border-radius:6px;padding:1px 6px;font:12px ui-monospac
   <button data-tab="library" class="on"><svg class="st" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 4l6 16"/></svg>Library</button>
   <button data-tab="discover"><svg class="st" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Discover</button>
   <button data-tab="playlists"><svg class="st" viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7M18 15V5l3 1M18 15a2 2 0 11-2-2"/></svg>Playlists</button>
+  <button data-tab="books"><svg class="st" viewBox="0 0 24 24"><path d="M2 5c3-1.5 6.5-1.5 10 1 3.5-2.5 7-2.5 10-1v14c-3-1.5-6.5-1.5-10 1-3.5-2.5-7-2.5-10-1z"/><path d="M12 6v14"/></svg>Books</button>
   <button data-tab="settings"><svg class="st" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Settings</button>
 </div></nav>
 
@@ -425,7 +474,7 @@ kbd{background:var(--s3);border-radius:6px;padding:1px 6px;font:12px ui-monospac
     <button class="ib" id="np-more" aria-label="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
   </div>
   <div class="npleft">
-  <div class="stage" id="np-stage"><div class="cover" id="np-disc"></div></div>
+  <div class="stage" id="np-stage"><div class="vinyl"><div class="label" id="np-disc"></div></div><div class="arm" aria-hidden="true"><svg viewBox="0 0 100 160"><circle cx="78" cy="18" r="13" fill="#2b2a33" stroke="#4a4856" stroke-width="2"/><circle cx="78" cy="18" r="5" fill="#9a97a6"/><path d="M78 18 L70 112 L56 134" fill="none" stroke="#d9d6e2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="44" y="128" width="20" height="24" rx="3" transform="rotate(32 54 140)" fill="#e8e6ee"/><rect x="46" y="146" width="10" height="5" rx="1" transform="rotate(32 54 140)" fill="#ff6b3d"/></svg></div></div>
   <div class="embed" id="embed" hidden></div>
   <canvas id="viz" aria-hidden="true"></canvas>
   </div>
@@ -529,8 +578,14 @@ $('#menu').addEventListener('click', (e) => { if (e.target.id === 'menu' || e.ta
 let dbp;
 function db() {
   return dbp || (dbp = new Promise((res, rej) => {
-    const r = indexedDB.open('wavehouse', 1);
-    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('songs', { keyPath: 'id' }); d.createObjectStore('blobs'); d.createObjectStore('playlists', { keyPath: 'id' }); };
+    const r = indexedDB.open('wavehouse', 2);
+    r.onupgradeneeded = () => { // version 2 adds "books"; existing songs and playlists are untouched
+      const d = r.result, has = (n) => d.objectStoreNames.contains(n);
+      if (!has('songs')) d.createObjectStore('songs', { keyPath: 'id' });
+      if (!has('blobs')) d.createObjectStore('blobs');
+      if (!has('playlists')) d.createObjectStore('playlists', { keyPath: 'id' });
+      if (!has('books')) d.createObjectStore('books', { keyPath: 'id' });
+    };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   }));
 }
@@ -1012,17 +1067,17 @@ function rememberDuration(t, d) {
   const s = t.lib && byId(t.lib);
   if (s && Math.abs((s.duration || 0) - d) > 1) { s.duration = d; t.duration = d; idb.put('songs', s); renderLibrary(); }
 }
-function onLinkPlaying() { if (!LINK.kind) return; LINK.paused = false; updateUI(); countPlay(); }
+function onLinkPlaying() { if (!LINK.kind) return; LINK.paused = false; if (BK.speaking) bkStop(); updateUI(); countPlay(); }
 async function mountLink(t, autoplay, startAt) {
   unmountLink();
   const gen = LINK.gen;
   LINK.kind = t.kind; LINK.time = startAt || 0; LINK.dur = t.duration || 0;
-  const box = $('#embed'); box.hidden = false; box.classList.toggle('yt', t.kind === 'youtube');
+  const box = $('#embed'); box.hidden = false; box.classList.toggle('yt', t.kind === 'youtube'); box.classList.toggle('sc', t.kind === 'soundcloud');
   box.innerHTML = '<div class="loading" style="height:100%;align-items:center"><span class="spin"></span></div>';
   if (t.kind === 'soundcloud') {
     await loadScript('https://w.soundcloud.com/player/api.js');
     if (gen !== LINK.gen) return;
-    const q = new URLSearchParams({ url: t.link, auto_play: String(!!autoplay), visual: 'true', show_comments: 'false', sharing: 'false', buying: 'false', download: 'false', show_playcount: 'false', hide_related: 'true', show_teaser: 'false', show_user: 'true' });
+    const q = new URLSearchParams({ url: t.link, auto_play: String(!!autoplay), visual: 'false', color: '#ff6b3d', show_artwork: 'false', show_comments: 'false', sharing: 'false', buying: 'false', download: 'false', show_playcount: 'false', hide_related: 'true', show_teaser: 'false', show_user: 'true' });
     box.innerHTML = `<iframe id="sc-frame" title="SoundCloud player" allow="autoplay; encrypted-media" src="https://w.soundcloud.com/player/?${q}"></iframe>`;
     const w = SC.Widget($('#sc-frame')); LINK.sc = w; const E = SC.Widget.Events;
     w.bind(E.READY, () => {
@@ -1116,7 +1171,8 @@ function saveState() {
 function updateUI() {
   const t = current(); const playing = !P.paused && !!t;
   const isLink = !!(t && t.link);
-  $('#np-stage').hidden = isLink; $('#link-note').hidden = !isLink;
+  $('#np-stage').hidden = isLink && t.kind === 'youtube'; $('#link-note').hidden = !isLink;
+  $('#np-stage').classList.toggle('playing', playing); $('#mini').classList.toggle('playing', playing);
   $('#drm-note').hidden = !(isLink && t.kind === 'soundcloud' && S.noDrm);
   if (isLink) $('#link-src').textContent = t.kind === 'youtube' ? 'YouTube' : 'SoundCloud';
   $('#mini').classList.toggle('on', !!t);
@@ -1658,6 +1714,212 @@ sortable($('#q-list'), (from, to) => {
   const a = S.idx + from, b = S.idx + to; moveItem(S.queue, a, b); renderQueue(); saveState();
 }, 1);
 
+/* ---------- swipe gestures (iPhone / touch screens) ---------- */
+let swipedAt = 0;
+document.addEventListener('click', (e) => { if (Date.now() - swipedAt < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+function trackSwipe(el, e, { move, end }) {
+  const x0 = e.touches[0].clientX, y0 = e.touches[0].clientY; let dir = null, dx = 0;
+  const tm = (ev) => {
+    const t = ev.touches[0]; dx = t.clientX - x0; const dy = t.clientY - y0;
+    if (!dir && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) dir = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
+    if (dir === 'h') { ev.preventDefault(); move(dx); }
+  };
+  const te = () => { el.removeEventListener('touchmove', tm); el.removeEventListener('touchend', te); el.removeEventListener('touchcancel', te); if (dir === 'h') { swipedAt = Date.now(); end(dx); } };
+  el.addEventListener('touchmove', tm, { passive: false }); el.addEventListener('touchend', te); el.addEventListener('touchcancel', te);
+}
+// mini-player and the record: swipe left = next song, right = previous
+function skipSwipe(el, target) {
+  el.addEventListener('touchstart', (e) => {
+    if (innerWidth >= 900 && el.id === 'mini') return;
+    if (e.target.closest('input,button')) return;
+    const tg = target(); tg.classList.add('swipe');
+    trackSwipe(el, e, {
+      move: (dx) => { tg.style.transform = `translateX(${dx}px)`; tg.style.opacity = String(Math.max(0.3, 1 - Math.abs(dx) / 320)); },
+      end: (dx) => {
+        const go = Math.abs(dx) > 70;
+        tg.style.transition = 'transform .25s var(--ease),opacity .25s'; tg.style.transform = go ? `translateX(${dx < 0 ? -110 : 110}%)` : ''; tg.style.opacity = go ? '0' : '';
+        setTimeout(() => {
+          if (go) { dx < 0 ? next() : prev(); tg.style.transition = 'none'; tg.style.transform = `translateX(${dx < 0 ? 60 : -60}%)`; requestAnimationFrame(() => requestAnimationFrame(() => { tg.style.transition = 'transform .35s var(--ease),opacity .35s'; tg.style.transform = ''; tg.style.opacity = ''; })); }
+          setTimeout(() => { tg.style.transition = ''; tg.classList.remove('swipe'); }, 400);
+        }, go ? 220 : 0);
+      },
+    });
+  }, { passive: true });
+}
+skipSwipe($('#mini'), () => $('#mini'));
+skipSwipe($('#np-stage'), () => $('#np-stage .vinyl'));
+// song rows: swipe left = play next, swipe right = add to queue
+function rowTrack(row) {
+  if (row.dataset.id) { const s = byId(row.dataset.id); return s && libTrack(s); }
+  if (row.dataset.ps != null) { const sec = PICKS[+row.dataset.ps]; return sec && pickTrack(sec.songs[+row.dataset.pi]); }
+  return null;
+}
+document.addEventListener('touchstart', (e) => {
+  const row = e.target.closest('.row[data-id], .row[data-ps]'); if (!row || e.target.closest('.grip,button,input')) return;
+  if (row.closest('#q-list')) return;
+  let hint = null;
+  trackSwipe(row, e, {
+    move: (dx) => {
+      if (!hint) { hint = document.createElement('div'); row.parentNode.insertBefore(hint, row); row.classList.add('swiping'); }
+      const nextSide = dx < 0, go = Math.abs(dx) > 80;
+      hint.className = 'swhint ' + (nextSide ? 'next' : 'queue') + (go ? ' go' : '');
+      hint.style.top = row.offsetTop + 'px'; hint.style.height = row.offsetHeight + 'px';
+      hint.innerHTML = nextSide ? `Play next ${IC.next}` : `${IC.queue} Add to queue`;
+      row.style.transform = `translateX(${Math.max(-140, Math.min(140, dx))}px)`;
+    },
+    end: (dx) => {
+      row.style.transition = 'transform .3s var(--ease)'; row.style.transform = '';
+      setTimeout(() => { row.style.transition = ''; row.classList.remove('swiping'); hint && hint.remove(); }, 300);
+      if (Math.abs(dx) > 80) { const t = rowTrack(row); if (t) (dx < 0 ? playNext : addToQueue)(t); }
+    },
+  });
+}, { passive: true });
+
+/* ---------- Books: PDFs read out loud with the device's own voices ---------- */
+const BK = { books: [], open: null, speaking: false, gen: 0 };
+const bkPos = (b) => ls.get('bk:' + b.id, { page: 0, sent: 0 });
+const bkHue = (t) => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+const bkCover = (b, cls = 'bk-cover') => `<div class="${cls}" style="--h:${bkHue(b.title)}">${esc(b.title.slice(0, 60))}</div>`;
+function bkPct(b) { const p = bkPos(b); return Math.min(100, Math.round(((p.page + (b.pages[p.page]?.length ? p.sent / b.pages[p.page].length : 0)) / Math.max(1, b.pages.length)) * 100)); }
+function splitSentences(text) {
+  const raw = text.replace(/\s+/g, ' ').trim().match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)\s*/g) || [];
+  const out = [];
+  for (let x of raw) {
+    x = x.trim(); if (!x) continue;
+    while (x.length > 260) { let cut = x.lastIndexOf(', ', 240); if (cut < 80) cut = x.lastIndexOf(' ', 240); if (cut < 40) cut = 240; out.push(x.slice(0, cut + 1).trim()); x = x.slice(cut + 1).trim(); }
+    if (out.length && x.length < 18 && out[out.length - 1].length < 200) out[out.length - 1] += ' ' + x; else out.push(x);
+  }
+  return out;
+}
+let pdfjsP;
+function pdfjs() {
+  return pdfjsP || (pdfjsP = import('./vendor/pdfjs/pdf.min.mjs').then((m) => { m.GlobalWorkerOptions.workerSrc = new URL('vendor/pdfjs/pdf.worker.min.mjs', location.href).href; return m; }));
+}
+async function addBook(file) {
+  if (!file) return;
+  try {
+    toast('Opening ' + file.name + '…', 0);
+    const lib = await pdfjs();
+    const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    let title = file.name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim();
+    try { const md = await doc.getMetadata(); const t = (md.info?.Title || '').trim(); if (t && t.length > 2 && !/^untitled|microsoft word|\.docx?$/i.test(t)) title = t; } catch {}
+    const pages = []; let chars = 0;
+    for (let i = 1; i <= doc.numPages; i++) {
+      if (i % 5 === 1) toast(`Reading page ${i} of ${doc.numPages}…`, 0);
+      const pg = await doc.getPage(i); const tc = await pg.getTextContent();
+      let txt = ''; for (const it of tc.items) { txt += it.str + (it.hasEOL ? '\n' : ''); }
+      txt = txt.replace(/-\n(?=[a-z])/g, '').replace(/\n/g, ' ');
+      const ss = splitSentences(txt); chars += ss.join('').length; pages.push(ss);
+      pg.cleanup();
+    }
+    await doc.destroy();
+    if (chars < 40) { toast('This PDF has no readable text (it may be scanned pictures of pages), so it can’t be read aloud.', 6000); return; }
+    const b = { id: uid(), title, file: file.name, pages, added: Date.now() };
+    await idb.put('books', b); BK.books.push(b); renderBooks();
+    toast(`Added “${title}” · ${pages.length} pages`, 3500);
+  } catch (e) { console.error(e); toast('Couldn’t open that PDF' + (e && e.name === 'PasswordException' ? ' (it’s password-protected)' : ''), 4500); }
+}
+$('#bk-add').onclick = () => $('#bk-in').click();
+$('#bk-in').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; addBook(f); });
+function renderBooks() {
+  const box = $('#bk-list'); if (!box) return;
+  if (!BK.books.length) { box.innerHTML = `<div class="empty"><div class="big"></div><b>No books yet</b>Tap <b>Add PDF</b> and pick a PDF from ${isIOS ? 'the Files app' : 'your computer'}.<br>Free classics: <a href="https://www.gutenberg.org" target="_blank" rel="noopener">Project Gutenberg</a> (choose a PDF download).</div>`; }
+  else box.innerHTML = BK.books.slice().sort((a, b) => (ls.get('bkl:' + b.id, b.added)) - (ls.get('bkl:' + a.id, a.added))).map((b) => { const pct = bkPct(b); return `<div class="row" data-bk="${b.id}">${bkCover(b)}<div class="meta"><div class="t">${esc(b.title)}</div><div class="s">${b.pages.length} pages · ${pct ? pct + '% read' : 'Not started'}</div><div class="bk-prog"><i style="width:${pct}%"></i></div></div><button class="ib more" aria-label="Book options">${IC.more}</button></div>`; }).join('');
+  if (BK.open) renderReader();
+}
+$('#bk-list').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-bk]'); if (!r) return; const b = BK.books.find((x) => x.id === r.dataset.bk); if (!b) return;
+  if (e.target.closest('.more')) return menu(b.title, [
+    { label: 'Start from the beginning', icon: IC.back, fn: () => { ls.set('bk:' + b.id, { page: 0, sent: 0 }); renderBooks(); } },
+    { label: 'Delete book', icon: IC.trash, danger: true, fn: async () => { if (!confirm(`Delete “${b.title}” from this device?`)) return; if (BK.open === b) bkClose(); await idb.del('books', b.id); BK.books = BK.books.filter((x) => x !== b); localStorage.removeItem('wh:bk:' + b.id); renderBooks(); } },
+  ]);
+  bkOpen(b);
+});
+function bkOpen(b) { if (BK.open !== b) bkStop(); BK.open = b; ls.set('bkl:' + b.id, Date.now()); $('#bk-home').hidden = true; $('#bk-reader').hidden = false; renderReader(); scrollTo(0, 0); }
+function bkClose() { BK.open = null; $('#bk-reader').hidden = true; $('#bk-home').hidden = false; renderBooks(); }
+function bkVoices() { return (window.speechSynthesis && speechSynthesis.getVoices()) || []; }
+function bkVoice() {
+  const vs = bkVoices(), want = ls.get('bkvoice', null);
+  return vs.find((v) => v.voiceURI === want) || vs.find((v) => v.default && v.lang.startsWith((navigator.language || 'en').slice(0, 2))) || vs.find((v) => v.lang.startsWith((navigator.language || 'en').slice(0, 2)) && /premium|enhanced|natural/i.test(v.name)) || vs.find((v) => v.lang.startsWith((navigator.language || 'en').slice(0, 2))) || vs[0] || null;
+}
+function renderReader() {
+  const b = BK.open; if (!b) return; const pos = bkPos(b), sents = b.pages[pos.page] || [], v = bkVoice();
+  $('#bk-reader').innerHTML = `<button class="back" id="bk-back">${IC.back}Books</button>
+    <div class="bk-hero">${bkCover(b)}<div><h1>${esc(b.title)}</h1><div class="muted small" id="bk-where">Page ${pos.page + 1} of ${b.pages.length} · ${bkPct(b)}%</div></div></div>
+    <input type="range" id="bk-seek" min="0" max="${Math.max(0, b.pages.length - 1)}" value="${pos.page}" aria-label="Page" style="--p:${(pos.page / Math.max(1, b.pages.length - 1)) * 100}%">
+    <div class="ctrls bk-ctrls">
+      <button class="ib" id="bk-prev" aria-label="Previous sentence"><svg viewBox="0 0 24 24"><path d="M18 6l-8.5 6L18 18zM6 6h2v12H6z"/></svg></button>
+      <button class="bigplay" id="bk-play" aria-label="${BK.speaking ? 'Pause' : 'Read aloud'}">${BK.speaking ? IC.pause : IC.play}</button>
+      <button class="ib" id="bk-next" aria-label="Next sentence"><svg viewBox="0 0 24 24"><path d="M6 6l8.5 6L6 18zM16 6h2v12h-2z"/></svg></button>
+    </div>
+    <div class="extras"><button id="bk-rate">${ls.get('bkrate', 1)}×</button><button id="bk-voice"><svg class="st" viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg><span>${esc(v ? v.name.replace(/\s*\(.*\)/, '').slice(0, 16) : 'Voice')}</span></button></div>
+    <div class="card bk-text" id="bk-text" data-page="${pos.page}">${sents.length ? sents.map((x, i) => `<span data-si="${i}"${i === pos.sent ? ' class="on"' : ''}>${esc(x)}</span> `).join('') : '<span class="muted">(This page has no text.)</span>'}</div>
+    <p class="muted small">Tap any sentence to start reading from there. ${isIOS ? 'On iPhone, reading stops if the screen locks or you leave the app.' : ''}</p>`;
+  const on = $('#bk-text .on'); if (on) on.scrollIntoView({ block: 'center' });
+}
+function bkHighlight() {
+  const b = BK.open; if (!b) return; const pos = bkPos(b);
+  const txt = $('#bk-text'); if (!txt) return;
+  if (+txt.dataset.page !== pos.page) { txt.dataset.page = pos.page; renderReader(); return; }
+  $$('#bk-text span.on').forEach((x) => x.classList.remove('on'));
+  const on = $(`#bk-text [data-si="${pos.sent}"]`); if (on) { on.classList.add('on'); const r = on.getBoundingClientRect(), tr = txt.getBoundingClientRect(); if (r.top < tr.top || r.bottom > tr.bottom) on.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  $('#bk-where').textContent = `Page ${pos.page + 1} of ${b.pages.length} · ${bkPct(b)}%`;
+  const sk = $('#bk-seek'); sk.value = pos.page; sk.style.setProperty('--p', (pos.page / Math.max(1, b.pages.length - 1)) * 100 + '%');
+}
+function bkSet(b, page, sent) { ls.set('bk:' + b.id, { page, sent }); }
+function bkStep(d) { // move one sentence forward/back, across pages
+  const b = BK.open; let { page, sent } = bkPos(b); sent += d;
+  while (page < b.pages.length && sent >= (b.pages[page] || []).length) { page++; sent = 0; }
+  while (sent < 0 && page > 0) { page--; sent = (b.pages[page] || []).length - 1; }
+  if (page >= b.pages.length) return false;
+  bkSet(b, page, Math.max(0, sent)); return true;
+}
+function bkSpeak() {
+  const b = BK.open; if (!b || !window.speechSynthesis) return;
+  let pos = bkPos(b);
+  if (!(b.pages[pos.page] || [])[pos.sent]) { if (!bkStep(0)) { bkStop(); toast('The end'); return; } pos = bkPos(b); }
+  const gen = ++BK.gen; speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(b.pages[pos.page][pos.sent]);
+  const v = bkVoice(); if (v) { u.voice = v; u.lang = v.lang; }
+  u.rate = ls.get('bkrate', 1);
+  u.onend = () => { if (gen !== BK.gen || !BK.speaking) return; if (bkStep(1)) { bkHighlight(); bkSpeak(); } else { bkSet(b, pos.page, b.pages[pos.page].length); bkStop(); bkHighlight(); toast('The end'); } };
+  u.onerror = (e) => { if (gen !== BK.gen || e.error === 'interrupted' || e.error === 'canceled') return; bkStop(); toast('Reading stopped'); };
+  let started = false; u.onstart = () => { started = true; };
+  // Some browsers drop a sentence queued right after stopping the last one: wait a moment, and retry once if it never starts.
+  setTimeout(() => { if (gen !== BK.gen) return; speechSynthesis.speak(u); setTimeout(() => { if (gen === BK.gen && BK.speaking && !started && !speechSynthesis.speaking) { speechSynthesis.cancel(); setTimeout(() => gen === BK.gen && speechSynthesis.speak(u), 80); } }, 2500); }, 80);
+  bkHighlight();
+}
+function bkPlay() {
+  if (!window.speechSynthesis) return toast('This browser can’t read aloud');
+  if (current() && !P.paused) P.pause();
+  BK.speaking = true; bkSpeak(); renderPlayBtn();
+}
+function bkStop() { BK.speaking = false; BK.gen++; try { window.speechSynthesis && speechSynthesis.cancel(); } catch {} renderPlayBtn(); }
+function renderPlayBtn() { const b = $('#bk-play'); if (b) { b.innerHTML = BK.speaking ? IC.pause : IC.play; b.setAttribute('aria-label', BK.speaking ? 'Pause' : 'Read aloud'); } }
+$('#bk-reader').addEventListener('click', (e) => {
+  const b = BK.open; if (!b) return;
+  if (e.target.closest('#bk-back')) return bkClose();
+  if (e.target.closest('#bk-play')) return BK.speaking ? bkStop() : bkPlay();
+  if (e.target.closest('#bk-prev')) { bkStep(-1); bkHighlight(); if (BK.speaking) bkSpeak(); return; }
+  if (e.target.closest('#bk-next')) { bkStep(1); bkHighlight(); if (BK.speaking) bkSpeak(); return; }
+  if (e.target.closest('#bk-rate')) { const R = [0.75, 1, 1.25, 1.5, 1.75, 2]; const r = R[(R.indexOf(ls.get('bkrate', 1)) + 1) % R.length]; ls.set('bkrate', r); $('#bk-rate').textContent = r + '×'; if (BK.speaking) bkSpeak(); return; }
+  if (e.target.closest('#bk-voice')) return pickVoice();
+  const sp = e.target.closest('[data-si]'); if (sp) { bkSet(b, bkPos(b).page, +sp.dataset.si); bkHighlight(); if (!BK.speaking) bkPlay(); else bkSpeak(); }
+});
+$('#bk-reader').addEventListener('change', (e) => { if (e.target.id !== 'bk-seek' || !BK.open) return; bkSet(BK.open, +e.target.value, 0); renderReader(); if (BK.speaking) bkSpeak(); });
+$('#bk-reader').addEventListener('input', (e) => { if (e.target.id !== 'bk-seek' || !BK.open) return; e.target.style.setProperty('--p', (e.target.value / Math.max(1, BK.open.pages.length - 1)) * 100 + '%'); $('#bk-where').textContent = `Page ${+e.target.value + 1} of ${BK.open.pages.length}`; });
+function pickVoice() {
+  const vs = bkVoices(); if (!vs.length) return toast('No voices found on this device');
+  let names; try { names = new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }); } catch {}
+  const langName = (l) => { try { return names ? names.of(l.replace('_', '-')) : l; } catch { return l; } };
+  const langs = [...new Set(vs.map((v) => v.lang.slice(0, 2)))].sort((a, b) => (a === (navigator.language || 'en').slice(0, 2) ? -1 : b === (navigator.language || 'en').slice(0, 2) ? 1 : langName(a).localeCompare(langName(b))));
+  const voicesFor = (l) => menu(langName(l) + ' voices', vs.filter((v) => v.lang.startsWith(l)).sort((a, b) => /premium|enhanced/i.test(b.name) - /premium|enhanced/i.test(a.name)).map((v) => ({ label: v.name + ' (' + v.lang + ')', icon: IC.check, fn: () => { ls.set('bkvoice', v.voiceURI); renderReader(); const u = new SpeechSynthesisUtterance('Hello, I will read your book.'); u.voice = v; u.lang = v.lang; if (!BK.speaking) { speechSynthesis.cancel(); speechSynthesis.speak(u); } else bkSpeak(); } })));
+  menu('Choose a language', langs.map((l) => ({ label: langName(l), icon: IC.note, fn: () => setTimeout(() => voicesFor(l), 60) })));
+}
+if (window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => { if (BK.open) renderReader(); });
+audio.addEventListener('play', () => { if (BK.speaking) bkStop(); });
+async function loadBooks() { try { BK.books = (await idb.all('books')) || []; } catch (e) { console.error(e); } renderBooks(); }
+
 /* ---------- settings ---------- */
 async function renderSettings() {
   const total = S.songs.reduce((a, s) => a + (s.size || 0), 0);
@@ -1693,6 +1955,7 @@ function setTab(tab) {
   if (tab === 'discover') { renderPicks(); if (S.disc === 'free' && !$('#ia-results').children.length && !IA.album) iaSearch(true); }
   if (tab === 'settings') renderSettings();
   if (tab === 'playlists') renderPlaylists();
+  if (tab === 'books') renderBooks();
   scrollTo(0, 0);
 }
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
@@ -1705,7 +1968,7 @@ async function init() {
     S.songs.forEach((s) => { if (s.link && s.cover) covers.set(s.id, s.cover); });
     await Promise.all(S.songs.filter((s) => s.hasCover).map(async (s) => { const b = await idb.get('blobs', 'cover:' + s.id); if (b) covers.set(s.id, URL.createObjectURL(b)); }));
   } catch (e) { console.error(e); toast('Couldn’t open storage. Private Browsing can block it.', 5000); }
-  renderFx(); renderAll();
+  renderFx(); renderAll(); loadBooks();
   // restore last song + position
   const st = ls.get('state', null);
   if (st && st.queue && st.queue.length) {
