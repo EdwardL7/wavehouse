@@ -329,6 +329,9 @@ kbd{background:var(--s3);border-radius:6px;padding:1px 6px;font:12px ui-monospac
 .bk-text span:hover{color:var(--fg)}
 .bk-text span.on{color:var(--fg);background:rgba(255,107,61,.22);box-shadow:0 0 0 3px rgba(255,107,61,.22)}
 .bk-ctrls{justify-content:center;gap:26px}
+.bk-tip{display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;margin:0 0 12px;padding:12px 14px;font-size:13px;color:var(--mut);border:1px solid rgba(255,107,61,.35);background:rgba(255,107,61,.08)}
+.bk-tip b{color:var(--fg);font-size:14px}
+#bk-status{text-align:center;margin:-4px 0 10px}
 .bk-ctrls .ib{color:var(--fg)}
 </style>
 </head>
@@ -1781,13 +1784,18 @@ const bkPos = (b) => ls.get('bk:' + b.id, { page: 0, sent: 0 });
 const bkHue = (t) => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 const bkCover = (b, cls = 'bk-cover') => `<div class="${cls}" style="--h:${bkHue(b.title)}">${esc(b.title.slice(0, 60))}</div>`;
 function bkPct(b) { const p = bkPos(b); return Math.min(100, Math.round(((p.page + (b.pages[p.page]?.length ? p.sent / b.pages[p.page].length : 0)) / Math.max(1, b.pages.length)) * 100)); }
+const ABBR = /\b(Mr|Mrs|Ms|Mx|Dr|St|Jr|Sr|Prof|Gen|Capt|Lt|Col|Sgt|Rev|Mt|Ft|No|Nos|Vol|Ch|Fig|vs|approx|Inc|Ltd|Co|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.(?=\s)/g;
 function splitSentences(text) {
-  const raw = text.replace(/\s+/g, ' ').trim().match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)\s*/g) || [];
+  const D = '\u2024'; // stand-in for dots that don't end a sentence
+  const t = text.replace(/\s+/g, ' ').trim().replace(ABBR, '$1' + D).replace(/\b(e\.g|i\.e|a\.m|p\.m)\./gi, (m) => m.replace(/\./g, D))
+    .replace(/(\d)\.(?=\d)/g, '$1' + D).replace(/\b([A-Z])\.(?=\s+[A-Z]\.?\s?[A-Za-z])/g, '$1' + D).replace(/\.{3,}/g, '…');
+  const raw = t.match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)\s*/g) || [];
   const out = [];
   for (let x of raw) {
-    x = x.trim(); if (!x) continue;
+    x = x.replaceAll(D, '.').trim(); if (!x) continue;
     while (x.length > 260) { let cut = x.lastIndexOf(', ', 240); if (cut < 80) cut = x.lastIndexOf(' ', 240); if (cut < 40) cut = 240; out.push(x.slice(0, cut + 1).trim()); x = x.slice(cut + 1).trim(); }
-    if (out.length && x.length < 18 && out[out.length - 1].length < 200) out[out.length - 1] += ' ' + x; else out.push(x);
+    // keep a quote's speech tag with it ("Where?" he asked.) and don't leave tiny scraps on their own
+    if (out.length && (/^[a-z]/.test(x) || x.length < 4 || !/[A-Za-z0-9]/.test(x)) && out[out.length - 1].length < 240) out[out.length - 1] += ' ' + x; else out.push(x);
   }
   return out;
 }
@@ -1803,21 +1811,83 @@ async function addBook(file) {
     const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
     let title = file.name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim();
     try { const md = await doc.getMetadata(); const t = (md.info?.Title || '').trim(); if (t && t.length > 2 && !/^untitled|microsoft word|\.docx?$/i.test(t)) title = t; } catch {}
-    const pages = []; let chars = 0;
+    const raw = [];
     for (let i = 1; i <= doc.numPages; i++) {
       if (i % 5 === 1) toast(`Reading page ${i} of ${doc.numPages}…`, 0);
       const pg = await doc.getPage(i); const tc = await pg.getTextContent();
-      let txt = ''; for (const it of tc.items) { txt += it.str + (it.hasEOL ? '\n' : ''); }
-      txt = txt.replace(/-\n(?=[a-z])/g, '').replace(/\n/g, ' ');
-      const ss = splitSentences(txt); chars += ss.join('').length; pages.push(ss);
-      pg.cleanup();
+      raw.push(pdfLines(tc.items)); pg.cleanup();
     }
     await doc.destroy();
+    const pages = bookPages(raw), chars = pages.reduce((a, p) => a + p.join('').length, 0);
     if (chars < 40) { toast('This PDF has no readable text (it may be scanned pictures of pages), so it can’t be read aloud.', 6000); return; }
     const b = { id: uid(), title, file: file.name, pages, added: Date.now() };
     await idb.put('books', b); BK.books.push(b); renderBooks();
     toast(`Added “${title}” · ${pages.length} pages`, 3500);
   } catch (e) { console.error(e); toast('Couldn’t open that PDF' + (e && e.name === 'PasswordException' ? ' (it’s password-protected)' : ''), 4500); }
+}
+// Turn PDF text pieces into clean lines (blank string = gap between paragraphs).
+function pdfLines(items) {
+  const lines = []; let cur = '', lastY = null;
+  for (const it of items) {
+    if (typeof it.str !== 'string') continue;
+    const y = it.transform ? it.transform[5] : null, h = it.height || 10;
+    if (cur && lastY != null && y != null && Math.abs(y - lastY) > h * 0.6) { lines.push({ t: cur, y: lastY }); cur = ''; }
+    cur += it.str; if (y != null && it.str.trim()) lastY = y;
+    if (it.hasEOL) { lines.push({ t: cur, y: lastY }); cur = ''; }
+  }
+  if (cur.trim()) lines.push({ t: cur, y: lastY });
+  // a bigger-than-usual gap between lines means a new paragraph
+  const out = []; const gaps = [];
+  for (let i = 1; i < lines.length; i++) if (lines[i].y != null && lines[i - 1].y != null) gaps.push(Math.abs(lines[i - 1].y - lines[i].y));
+  const g = gaps.filter((x) => x > 0).sort((a, b) => a - b)[Math.floor(gaps.length / 2)] || 0;
+  lines.forEach((l, i) => {
+    const t = l.t.replace(/\s+/g, ' ').trim();
+    if (i && g && l.y != null && lines[i - 1].y != null && Math.abs(lines[i - 1].y - l.y) > g * 1.5 && out.length && out[out.length - 1] !== '') out.push('');
+    if (t) out.push(t); else if (out.length && out[out.length - 1] !== '') out.push('');
+  });
+  return out;
+}
+const isEnd = (t) => /[.!?…]["'”’)\]]*$/.test(t);
+const isPageNum = (t) => /^[-–—\s]*(page\s*)?(\d{1,4}|[ivxlcdm]{1,6})(\s*(of|\/)\s*\d+)?[-–—\s]*$/i.test(t);
+const isHeading = (t) => t.length < 70 && !/[,;:\-–]$/.test(t) && !isEnd(t) && (/^(chapter|part|book|prologue|epilogue|introduction|preface|contents|section|act|scene)\b/i.test(t) || (t === t.toUpperCase() && /[A-Z]{2}/.test(t)) || /^\d+\.?$/.test(t));
+// Lines → pages of sentences. Drops page numbers and running headers/footers; ends each paragraph with "\n";
+// a sentence that runs over the page break is moved whole onto the next page.
+function bookPages(rawPages) {
+  const n = rawPages.length, norm = (t) => t.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ');
+  const seen = new Map();
+  if (n >= 4) rawPages.forEach((ls) => { const real = ls.filter(Boolean); new Set([...real.slice(0, 2), ...real.slice(-2)].map(norm)).forEach((k) => seen.set(k, (seen.get(k) || 0) + 1)); });
+  const repeat = (t) => n >= 4 && (seen.get(norm(t)) || 0) >= Math.max(3, n * 0.3) && t.length < 90;
+  const pages = []; let carry = '';
+  rawPages.forEach((ls, pi) => {
+    const real = ls.filter(Boolean), edge = new Set([...real.slice(0, 2), ...real.slice(-2)]);
+    const lines = ls.filter((t) => !t || !((edge.has(t) && (isPageNum(t) || repeat(t)))));
+    while (lines.length && !lines[0]) lines.shift();
+    while (lines.length && !lines[lines.length - 1]) lines.pop();
+    const lens = lines.filter((t) => t.length > 25).map((t) => t.length).sort((a, b) => a - b), full = lens[Math.floor(lens.length * 0.7)] || 60;
+    const paras = []; let cur = carry; carry = '';
+    const push = () => { if (cur.trim()) paras.push(cur.trim()); cur = ''; };
+    lines.forEach((t, i) => {
+      if (!t) return push();
+      if (isHeading(t) && !cur.trim()) { paras.push(t); return; }
+      if (/[A-Za-z]-$/.test(cur) && /^[a-z]/.test(t)) cur = cur.slice(0, -1) + t; else cur += (cur ? ' ' : '') + t;
+      const next = lines[i + 1];
+      if (isEnd(t) && t.length < full * 0.8 && next !== undefined) push(); // short last line of a paragraph
+    });
+    let sents = [];
+    paras.forEach((para, k) => {
+      const ss = splitSentences(para); if (!ss.length) return;
+      if (k === paras.length - 1 && pi < n - 1 && cur === '' && !isEnd(ss[ss.length - 1]) && !isHeading(para)) { carry = ss.pop(); }
+      if (ss.length) { ss[ss.length - 1] += '\n'; sents = sents.concat(ss); }
+    });
+    if (cur.trim()) { // page ended mid-paragraph
+      const ss = splitSentences(cur);
+      if (pi < n - 1 && ss.length && !isEnd(ss[ss.length - 1])) carry = ss.pop();
+      sents = sents.concat(ss);
+    }
+    pages.push(sents);
+  });
+  if (carry.trim()) pages[pages.length - 1].push(carry.trim() + '\n');
+  return pages;
 }
 $('#bk-add').onclick = () => $('#bk-in').click();
 $('#bk-in').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; addBook(f); });
@@ -1838,9 +1908,12 @@ $('#bk-list').addEventListener('click', (e) => {
 function bkOpen(b) { if (BK.open !== b) bkStop(); BK.open = b; ls.set('bkl:' + b.id, Date.now()); $('#bk-home').hidden = true; $('#bk-reader').hidden = false; renderReader(); scrollTo(0, 0); }
 function bkClose() { BK.open = null; $('#bk-reader').hidden = true; $('#bk-home').hidden = false; renderBooks(); }
 function bkVoices() { return (window.speechSynthesis && speechSynthesis.getVoices()) || []; }
+const GOOD_VOICES = /premium|enhanced|natural|neural|siri|ava|zoe|evan|nathan|noelle|samantha|allison|susan|tom|serena|daniel|kate|oliver|jamie|moira|karen|google (us|uk) english/i;
 function bkVoice() {
-  const vs = bkVoices(), want = ls.get('bkvoice', null);
-  return vs.find((v) => v.voiceURI === want) || vs.find((v) => v.default && v.lang.startsWith((navigator.language || 'en').slice(0, 2))) || vs.find((v) => v.lang.startsWith((navigator.language || 'en').slice(0, 2)) && /premium|enhanced|natural/i.test(v.name)) || vs.find((v) => v.lang.startsWith((navigator.language || 'en').slice(0, 2))) || vs[0] || null;
+  const vs = bkVoices(), want = ls.get('bkvoice', null), lang = (navigator.language || 'en-US').slice(0, 2);
+  const mine = vs.filter((v) => v.lang.replace('_', '-').startsWith(lang));
+  const score = (v) => (/premium/i.test(v.name) ? 40 : /enhanced|natural|neural/i.test(v.name) ? 30 : GOOD_VOICES.test(v.name) ? 15 : 0) + (v.lang.replace('_', '-') === navigator.language ? 12 : 0) + (v.localService ? 1 : 0) - (/compact|eloquence|grandma|grandpa|bad news|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|fred|junior|ralph|kathy|bahh/i.test(v.name) ? 50 : 0);
+  return vs.find((v) => v.voiceURI === want) || mine.slice().sort((a, b) => score(b) - score(a))[0] || vs[0] || null;
 }
 function renderReader() {
   const b = BK.open; if (!b) return; const pos = bkPos(b), sents = b.pages[pos.page] || [], v = bkVoice();
@@ -1852,8 +1925,10 @@ function renderReader() {
       <button class="bigplay" id="bk-play" aria-label="${BK.speaking ? 'Pause' : 'Read aloud'}">${BK.speaking ? IC.pause : IC.play}</button>
       <button class="ib" id="bk-next" aria-label="Next sentence"><svg viewBox="0 0 24 24"><path d="M6 6l8.5 6L6 18zM16 6h2v12h-2z"/></svg></button>
     </div>
-    <div class="extras"><button id="bk-rate">${ls.get('bkrate', 1)}×</button><button id="bk-voice"><svg class="st" viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg><span>${esc(v ? v.name.replace(/\s*\(.*\)/, '').slice(0, 16) : 'Voice')}</span></button></div>
-    <div class="card bk-text" id="bk-text" data-page="${pos.page}">${sents.length ? sents.map((x, i) => `<span data-si="${i}"${i === pos.sent ? ' class="on"' : ''}>${esc(x)}</span> `).join('') : '<span class="muted">(This page has no text.)</span>'}</div>
+    <div class="extras"><button id="bk-rate">${ls.get('bkrate', 1)}×</button><button id="bk-voice" class="${kkOn() ? 'on' : ''}"><svg class="st" viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg><span>${esc(kkOn() ? '✨ ' + kkVoice().name : v ? v.name.replace(/\s*\(.*\)/, '').slice(0, 16) : 'Voice')}</span></button></div>
+    ${kkOn() || ls.get('kkhint', 0) ? '' : `<button class="card bk-tip" id="bk-studio"><b>✨ Want it to sound like a real person?</b><span>Try the Studio voice: a natural AI reader that runs on your device. Tap to choose.</span></button>`}
+    <div class="muted small" id="bk-status" hidden></div>
+    <div class="card bk-text" id="bk-text" data-page="${pos.page}">${sents.length ? sents.map((x, i) => `<span data-si="${i}"${i === pos.sent ? ' class="on"' : ''}>${esc(x.trim())}</span>${/\n$/.test(x) ? '<br><br>' : ' '}`).join('') : '<span class="muted">(This page has no text.)</span>'}</div>
     <p class="muted small">Tap any sentence to start reading from there. ${isIOS ? 'On iPhone, reading stops if the screen locks or you leave the app.' : ''}</p>`;
   const on = $('#bk-text .on'); if (on) on.scrollIntoView({ block: 'center' });
 }
@@ -1874,15 +1949,44 @@ function bkStep(d) { // move one sentence forward/back, across pages
   if (page >= b.pages.length) return false;
   bkSet(b, page, Math.max(0, sent)); return true;
 }
+// What the voice actually says: no stray quotes/asterisks, headings get a full stop so the voice lands them.
+function bkSay(x) {
+  let t = String(x).trim().replace(/[*_~#|<>"“”«»]+/g, ' ').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ')
+    .replace(/^["'“‘(\[]+/, '').replace(/["'”’)\]]+([.!?…]*)$/, '$1').replace(/([.!?])["'”’)\]]+$/, '$1').trim();
+  if (t === t.toUpperCase() && /[A-Z]{3}/.test(t)) t = t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  if (!/[.!?…,;:]$/.test(t)) t += '.';
+  return t;
+}
+// Pause after a sentence, like a person reading: longer at the end of a paragraph or heading.
+function bkGap(x, studio) {
+  const t = String(x), r = ls.get('bkrate', 1);
+  const ms = /\n$/.test(t) ? (studio ? 520 : 750) : /[?!]["'”’)\]]*$/.test(t.trim()) ? (studio ? 200 : 420) : /[.…]["'”’)\]]*$/.test(t.trim()) ? (studio ? 140 : 330) : (studio ? 40 : 90);
+  return ms / r;
+}
+function bkNextAfter(gen, b, said) {
+  setTimeout(() => {
+    if (gen !== BK.gen || !BK.speaking) return;
+    if (bkStep(1)) { bkHighlight(); bkSpeak(); }
+    else { const p = bkPos(b); bkSet(b, p.page, b.pages[p.page].length); bkStop(); bkHighlight(); toast('The end'); }
+  }, bkGap(said, kkOn()));
+}
+function bkPeek(b, k) { // the next k sentences after the current one
+  let { page, sent } = bkPos(b); const out = [];
+  while (out.length < k) { sent++; while (page < b.pages.length && sent >= (b.pages[page] || []).length) { page++; sent = 0; } if (page >= b.pages.length) break; out.push(b.pages[page][sent]); }
+  return out;
+}
 function bkSpeak() {
-  const b = BK.open; if (!b || !window.speechSynthesis) return;
+  const b = BK.open; if (!b) return;
   let pos = bkPos(b);
   if (!(b.pages[pos.page] || [])[pos.sent]) { if (!bkStep(0)) { bkStop(); toast('The end'); return; } pos = bkPos(b); }
+  const said = b.pages[pos.page][pos.sent];
+  if (kkOn()) return kkSpeak(b, said);
+  if (!window.speechSynthesis) return;
   const gen = ++BK.gen; speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(b.pages[pos.page][pos.sent]);
+  const u = new SpeechSynthesisUtterance(bkSay(said));
   const v = bkVoice(); if (v) { u.voice = v; u.lang = v.lang; }
-  u.rate = ls.get('bkrate', 1);
-  u.onend = () => { if (gen !== BK.gen || !BK.speaking) return; if (bkStep(1)) { bkHighlight(); bkSpeak(); } else { bkSet(b, pos.page, b.pages[pos.page].length); bkStop(); bkHighlight(); toast('The end'); } };
+  u.rate = ls.get('bkrate', 1) * 0.96; u.pitch = 1;
+  u.onend = () => { if (gen !== BK.gen || !BK.speaking) return; bkNextAfter(gen, b, said); };
   u.onerror = (e) => { if (gen !== BK.gen || e.error === 'interrupted' || e.error === 'canceled') return; bkStop(); toast('Reading stopped'); };
   let started = false; u.onstart = () => { started = true; };
   // Some browsers drop a sentence queued right after stopping the last one: wait a moment, and retry once if it never starts.
@@ -1890,11 +1994,89 @@ function bkSpeak() {
   bkHighlight();
 }
 function bkPlay() {
-  if (!window.speechSynthesis) return toast('This browser can’t read aloud');
+  if (!kkOn() && !window.speechSynthesis) return toast('This browser can’t read aloud');
   if (current() && !P.paused) P.pause();
+  if (kkOn()) kkCtx(); // start sound inside the tap, as iPhone requires
   BK.speaking = true; bkSpeak(); renderPlayBtn();
 }
-function bkStop() { BK.speaking = false; BK.gen++; try { window.speechSynthesis && speechSynthesis.cancel(); } catch {} renderPlayBtn(); }
+function bkStop() { BK.speaking = false; BK.gen++; try { window.speechSynthesis && speechSynthesis.cancel(); } catch {} kkHush(); bkStatus(''); renderPlayBtn(); }
+function bkStatus(t) { const e = $('#bk-status'); if (e) { e.textContent = t; e.hidden = !t; } }
+
+/* Studio voice: Kokoro (Apache-2.0), a natural AI voice that runs on this device after a one-time download. */
+const KK_VOICES = [
+  { id: 'af_heart', name: 'Heart', d: 'American woman · warm' },
+  { id: 'af_bella', name: 'Bella', d: 'American woman · bright' },
+  { id: 'am_michael', name: 'Michael', d: 'American man · calm' },
+  { id: 'am_fenrir', name: 'Fenrir', d: 'American man · deep' },
+  { id: 'bf_emma', name: 'Emma', d: 'British woman' },
+  { id: 'bm_george', name: 'George', d: 'British man' },
+];
+const KK = { w: null, loadP: null, ready: false, pct: 0, id: 0, pend: new Map(), cache: new Map(), ctx: null, src: null };
+const kkOn = () => ls.get('bkengine', 'device') === 'studio';
+const kkVoice = () => KK_VOICES.find((v) => v.id === ls.get('kkvoice', 'af_heart')) || KK_VOICES[0];
+function kkCtx() {
+  if (!KK.ctx) { KK.ctx = new (window.AudioContext || window.webkitAudioContext)(); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} }
+  if (KK.ctx.state !== 'running') KK.ctx.resume().catch(() => {});
+  return KK.ctx;
+}
+function kkHush() { if (KK.src) { try { KK.src.onended = null; KK.src.stop(); } catch {} KK.src = null; } }
+// Fastest way this device can run it: the graphics chip (WebGPU) if there is one, else the processor.
+async function kkPlan() {
+  if (ls.get('kkdev', '') === 'wasm') return { device: 'wasm', dtype: 'q8', mb: 115 };
+  try { if (navigator.gpu && (await navigator.gpu.requestAdapter())) return { device: 'webgpu', dtype: 'fp32', mb: 350 }; } catch {}
+  return { device: 'wasm', dtype: 'q8', mb: 115 };
+}
+function kkLoad() {
+  if (KK.loadP) return KK.loadP;
+  KK.loadP = kkPlan().then((plan) => new Promise((res, rej) => {
+    try { KK.w = new Worker('vendor/kokoro/worker.js', { type: 'module' }); } catch (e) { return rej(e); }
+    KK.w.onmessage = ({ data: m }) => {
+      if (m.type === 'progress') { KK.pct = Math.round(m.pct); bkStatus(`Downloading the Studio voice… ${KK.pct}% (one time only)`); }
+      else if (m.type === 'ready') { KK.ready = true; ls.set('kkok', 1); ls.set('kkdev', plan.device); bkStatus(''); res(); }
+      else if (m.type === 'audio') { const p = KK.pend.get(m.id); KK.pend.delete(m.id); p && p.res({ pcm: m.pcm, sr: m.sr }); }
+      else if (m.type === 'error') {
+        const p = KK.pend.get(m.id); if (p) { KK.pend.delete(m.id); p.rej(new Error(m.msg)); return; }
+        KK.w.terminate(); KK.w = null; KK.loadP = null;
+        if (plan.device === 'webgpu') { ls.set('kkdev', 'wasm'); kkLoad().then(res, rej); } else rej(new Error(m.msg)); // graphics chip failed: use the processor
+      }
+    };
+    KK.w.onerror = (e) => { KK.loadP = null; rej(new Error(e.message || 'worker failed')); };
+    KK.w.postMessage({ type: 'load', device: plan.device, dtype: plan.dtype });
+  }));
+  return KK.loadP;
+}
+function kkGen(text) {
+  const voice = kkVoice().id, speed = ls.get('bkrate', 1), key = voice + '|' + speed + '|' + text;
+  if (KK.cache.has(key)) return KK.cache.get(key);
+  const p = kkLoad().then(() => new Promise((res, rej) => { const id = ++KK.id; KK.pend.set(id, { res, rej }); KK.w.postMessage({ type: 'gen', id, text, voice, speed }); }));
+  KK.cache.set(key, p); p.catch(() => KK.cache.delete(key));
+  while (KK.cache.size > 8) KK.cache.delete(KK.cache.keys().next().value);
+  return p;
+}
+async function kkSpeak(b, said) {
+  const gen = ++BK.gen; kkHush(); bkHighlight();
+  if (!KK.ready) bkStatus(ls.get('kkok', 0) ? 'Getting the Studio voice ready…' : 'Downloading the Studio voice… (one time only)');
+  let a;
+  const slow = setTimeout(() => gen === BK.gen && KK.ready && bkStatus('Getting the next sentence ready…'), 700);
+  try { a = await kkGen(bkSay(said)); clearTimeout(slow); }
+  catch (e) { clearTimeout(slow); console.error(e); if (gen !== BK.gen) return; bkStop(); toast('The Studio voice couldn’t start here. Switched back to the device voice.', 5000); ls.set('bkengine', 'device'); renderReader(); return; }
+  if (gen !== BK.gen || !BK.speaking) return;
+  bkStatus('');
+  bkPeek(b, 3).forEach((x) => kkGen(bkSay(x)).catch(() => {})); // get the next sentences ready while this one plays
+  const ctx = kkCtx(), buf = ctx.createBuffer(1, a.pcm.length, a.sr); buf.copyToChannel(a.pcm, 0);
+  const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); KK.src = src;
+  src.onended = () => { if (KK.src === src) KK.src = null; if (gen !== BK.gen || !BK.speaking) return; bkNextAfter(gen, b, said); };
+  src.start();
+}
+async function kkUse(v) {
+  kkCtx(); // unlock sound while we still have the tap
+  const first = !ls.get('kkok', 0), plan = first ? await kkPlan() : null;
+  if (first && !confirm(`The Studio voice downloads about ${plan.mb} MB once (use Wi-Fi), then works offline. It runs on your device, so on older phones it may pause between sentences. Download it now?`)) return;
+  ls.set('bkengine', 'studio'); ls.set('kkvoice', v.id); ls.set('kkhint', 1);
+  const was = BK.speaking; kkCtx(); renderReader();
+  if (was) bkSpeak();
+  else { const gen = ++BK.gen; BK.speaking = false; kkGen('Hi! I’m ' + v.name + '. Shall we start reading?').then((a) => { if (gen !== BK.gen) return; const ctx = kkCtx(), buf = ctx.createBuffer(1, a.pcm.length, a.sr); buf.copyToChannel(a.pcm, 0); kkHush(); const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); KK.src = src; src.start(); bkStatus(''); toast('Studio voice ready ✨'); }).catch((e) => { console.error(e); bkStatus(''); ls.set('bkengine', 'device'); renderReader(); toast('The Studio voice couldn’t start on this device. Using the device voice.', 5000); }); if (!KK.ready) bkStatus('Downloading the Studio voice… (one time only)'); }
+}
 function renderPlayBtn() { const b = $('#bk-play'); if (b) { b.innerHTML = BK.speaking ? IC.pause : IC.play; b.setAttribute('aria-label', BK.speaking ? 'Pause' : 'Read aloud'); } }
 $('#bk-reader').addEventListener('click', (e) => {
   const b = BK.open; if (!b) return;
@@ -1903,17 +2085,28 @@ $('#bk-reader').addEventListener('click', (e) => {
   if (e.target.closest('#bk-prev')) { bkStep(-1); bkHighlight(); if (BK.speaking) bkSpeak(); return; }
   if (e.target.closest('#bk-next')) { bkStep(1); bkHighlight(); if (BK.speaking) bkSpeak(); return; }
   if (e.target.closest('#bk-rate')) { const R = [0.75, 1, 1.25, 1.5, 1.75, 2]; const r = R[(R.indexOf(ls.get('bkrate', 1)) + 1) % R.length]; ls.set('bkrate', r); $('#bk-rate').textContent = r + '×'; if (BK.speaking) bkSpeak(); return; }
-  if (e.target.closest('#bk-voice')) return pickVoice();
+  if (e.target.closest('#bk-voice') || e.target.closest('#bk-studio')) return pickVoice();
   const sp = e.target.closest('[data-si]'); if (sp) { bkSet(b, bkPos(b).page, +sp.dataset.si); bkHighlight(); if (!BK.speaking) bkPlay(); else bkSpeak(); }
 });
 $('#bk-reader').addEventListener('change', (e) => { if (e.target.id !== 'bk-seek' || !BK.open) return; bkSet(BK.open, +e.target.value, 0); renderReader(); if (BK.speaking) bkSpeak(); });
 $('#bk-reader').addEventListener('input', (e) => { if (e.target.id !== 'bk-seek' || !BK.open) return; e.target.style.setProperty('--p', (e.target.value / Math.max(1, BK.open.pages.length - 1)) * 100 + '%'); $('#bk-where').textContent = `Page ${+e.target.value + 1} of ${BK.open.pages.length}`; });
 function pickVoice() {
+  menu('Reading voice', [
+    ...KK_VOICES.map((v) => ({ label: `✨ ${v.name} · ${v.d}${kkOn() && kkVoice().id === v.id ? '  ✓' : ''}`, icon: IC.check, fn: () => kkUse(v) })),
+    { label: 'Device voices (other languages)…', icon: IC.note, fn: () => setTimeout(pickDeviceVoice, 60) },
+    { label: 'How to get better device voices', icon: IC.note, fn: () => setTimeout(voiceHelp, 60) },
+  ]);
+}
+function voiceHelp() {
+  alert(isIOS ? 'Free natural voices for iPhone:\n\n1. Open Settings → Accessibility → Spoken Content → Voices.\n2. Tap English, then a voice with “Premium” or “Enhanced” (Ava, Zoe or Evan sound great).\n3. Tap the download button and wait for it to finish.\n4. Come back here, tap the voice button and choose it under Device voices.'
+    : 'Free natural voices for Mac:\n\n1. Open System Settings → Accessibility → Spoken Content.\n2. Next to “System voice”, choose Manage Voices.\n3. Tick a “Premium” or “Enhanced” voice (Ava, Zoe or Evan sound great) and let it download.\n4. Reload this page, tap the voice button and choose it under Device voices.\n\nOr just use a ✨ Studio voice, which needs no setup.');
+}
+function pickDeviceVoice() {
   const vs = bkVoices(); if (!vs.length) return toast('No voices found on this device');
   let names; try { names = new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }); } catch {}
   const langName = (l) => { try { return names ? names.of(l.replace('_', '-')) : l; } catch { return l; } };
   const langs = [...new Set(vs.map((v) => v.lang.slice(0, 2)))].sort((a, b) => (a === (navigator.language || 'en').slice(0, 2) ? -1 : b === (navigator.language || 'en').slice(0, 2) ? 1 : langName(a).localeCompare(langName(b))));
-  const voicesFor = (l) => menu(langName(l) + ' voices', vs.filter((v) => v.lang.startsWith(l)).sort((a, b) => /premium|enhanced/i.test(b.name) - /premium|enhanced/i.test(a.name)).map((v) => ({ label: v.name + ' (' + v.lang + ')', icon: IC.check, fn: () => { ls.set('bkvoice', v.voiceURI); renderReader(); const u = new SpeechSynthesisUtterance('Hello, I will read your book.'); u.voice = v; u.lang = v.lang; if (!BK.speaking) { speechSynthesis.cancel(); speechSynthesis.speak(u); } else bkSpeak(); } })));
+  const voicesFor = (l) => menu(langName(l) + ' voices', vs.filter((v) => v.lang.startsWith(l)).sort((a, b) => /premium|enhanced/i.test(b.name) - /premium|enhanced/i.test(a.name)).map((v) => ({ label: v.name + ' (' + v.lang + ')' + (/premium|enhanced/i.test(v.name) ? ' ★' : ''), icon: IC.check, fn: () => { kkHush(); ls.set('bkengine', 'device'); ls.set('bkvoice', v.voiceURI); renderReader(); const u = new SpeechSynthesisUtterance('Hello! I will read your book. Shall we begin?'); u.voice = v; u.lang = v.lang; if (!BK.speaking) { speechSynthesis.cancel(); speechSynthesis.speak(u); } else bkSpeak(); } })));
   menu('Choose a language', langs.map((l) => ({ label: langName(l), icon: IC.note, fn: () => setTimeout(() => voicesFor(l), 60) })));
 }
 if (window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => { if (BK.open) renderReader(); });

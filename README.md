@@ -12,7 +12,7 @@ A music player you install from the web onto your iPhone or Mac. It plays your o
 - **Recently played** row and **Favorites** in Library.
 - **Now Playing** shows a spinning vinyl record with the cover on its label and a tone arm that drops on when music plays.
 - **Swipe (iPhone)**: swipe the mini-player or record left/right to skip; swipe a song left for Play next, right for Add to queue.
-- **Books**: add a PDF and it's read out loud with the device's own voices (pick voice and speed, tap any sentence to jump, remembers your place). Uses Mozilla's PDF.js in `vendor/pdfjs` (Apache 2.0).
+- **Books**: add a PDF and it's read out loud like an audiobook: natural pauses between sentences and paragraphs, questions read as questions, page numbers and running headers skipped. Choose a ✨ **Studio voice** (Kokoro, a natural AI voice that runs on your device after a one-time ~110 MB download, English only) or any voice on your device. Tap any sentence to jump; it remembers your place. Uses Mozilla's PDF.js in `vendor/pdfjs` (Apache 2.0).
 - **Keyboard (Mac)**: Space play/pause, ← → seek, Shift + ← → skip, ↑ ↓ volume.
 
 Each device keeps its own library. Nothing is uploaded anywhere.
@@ -27,6 +27,7 @@ Each device keeps its own library. Nothing is uploaded anywhere.
 | `icon.svg`, `icon-192.png`, `icon-512.png` | App icons (`make_icons.py` redraws the PNGs) |
 | `lists/*.json` | Ready-made playlists for one-tap import (`#list=country`, `#list=house`, `#list=cartel`) |
 | `vendor/pdfjs/` | Mozilla PDF.js, used to read text from PDFs for Books |
+| `vendor/kokoro/` | kokoro-js 1.2.1 and its ONNX speech engine (Apache 2.0 / MIT), for the Studio voice. The voice model itself (onnx-community/Kokoro-82M-v1.0-ONNX, Apache 2.0) downloads from Hugging Face the first time and stays on the device |
 
 ## Run it on your computer
 
