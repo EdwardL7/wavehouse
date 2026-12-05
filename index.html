@@ -2679,8 +2679,8 @@ function setTab(tab) {
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 function renderAll() { renderLibrary(); renderPlaylists(); if (S.tab === 'discover') renderPicks(); if (IA.album) renderAlbum(); renderQueue(); if (S.tab === 'settings') renderSettings(); updateUI(); }
 
-// Some SoundCloud songs only play a 30-second preview (full song is for SoundCloud Go+ subscribers).
-// lists/fixes.json maps those links to the official YouTube upload; songs already in the library are switched over,
+// lists/fixes.json maps SoundCloud links to the official YouTube upload (some SoundCloud songs only play a 30-second
+// preview, and a row of YouTube songs plays through without a tap each on iPhone); songs already in the library are switched over,
 // keeping their place in playlists, favorites and play counts.
 async function applyFixes() {
   let fix; try { const r = await fetch('lists/fixes.json', { cache: 'no-cache' }); if (!r.ok) return; fix = await r.json(); } catch { return; }
@@ -2692,7 +2692,7 @@ async function applyFixes() {
     Object.assign(s, { source: 'youtube', link: canon, ytId: id, sig: 'link:' + canon, cover: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, duration: 0 });
     covers.set(s.id, s.cover); await idb.put('songs', s); n++;
   }
-  if (n) setTimeout(() => toast(`Fixed ${n} song${n === 1 ? '' : 's'} that only played a 30-second preview`, 4500), 800);
+  if (n) setTimeout(() => toast(`Switched ${n} song${n === 1 ? '' : 's'} to the official YouTube upload so they play one after another`, 4500), 800);
 }
 async function init() {
   try {

@@ -1,6 +1,6 @@
 // Keeps the app itself available offline. Songs live in IndexedDB, not here.
 // Network first (so updates show up right away), falling back to the saved copy when offline or slow.
-const V = 'wavehouse-v8'; // only wavehouse-* caches are ours; the Studio voice keeps its own caches
+const V = 'wavehouse-v9'; // only wavehouse-* caches are ours; the Studio voice keeps its own caches
 const SHELL = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
