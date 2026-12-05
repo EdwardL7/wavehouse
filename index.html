@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05070c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -199,7 +199,6 @@ h2{font:700 20px/1.2 "SF Pro Display",-apple-system,BlinkMacSystemFont,"Inter",s
 .embed.yt{aspect-ratio:16/9}
 .embed iframe{width:100%;height:100%;border:0;display:block}
 .embed .lk{width:100%;height:100%}.embed .lk[hidden]{display:none}
-.lk-hint{text-align:center;color:var(--c2);font-weight:600;font-size:14px;margin:-4px 16px 12px}
 .badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:5px;margin-right:6px;vertical-align:1px;background:rgba(255,138,92,.14);color:var(--c2)}
 .badge.yt{background:rgba(255,80,80,.14);color:#ff7a7a}
 #np .in{max-width:520px;margin:0 auto;padding:calc(var(--top) + 8px) 24px calc(var(--bot) + 30px)}
@@ -337,6 +336,54 @@ kbd{background:var(--s3);border-radius:6px;padding:1px 6px;font:12px ui-monospac
   .nptitle .meta .t{font-size:32px}
 }
 @media(max-width:899px){#np .npleft,#np .npright{display:contents}}
+/* ---- player page: one fixed screen on phones ---- */
+html,body{overflow-x:hidden;touch-action:manipulation}
+#lk-dock{position:fixed;z-index:70;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none}
+#lk-dock .lk-msg{display:none}
+#lk-dock .embed{position:absolute;inset:0;width:100%;height:100%;margin:0;max-width:none;aspect-ratio:auto;border-radius:18px;box-shadow:none}
+#lk-dock.np-yt{visibility:visible;pointer-events:auto;transition:opacity .3s}
+#lk-dock.unlock{visibility:visible;pointer-events:auto;left:12px!important;right:12px;width:auto!important;top:auto!important;bottom:calc(var(--bot) + 92px);height:auto!important;padding:14px;border-radius:22px;background:rgba(12,18,32,.94);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid rgba(var(--a1),.45);box-shadow:0 20px 60px rgba(0,0,0,.7),0 0 40px -10px rgba(var(--a1),.6);animation:viewIn .35s var(--ease)}
+#lk-dock.unlock .lk-msg{display:flex;flex-direction:column;gap:3px;padding:0 30px 12px 2px;position:relative;font-size:14px}
+#lk-dock.unlock .lk-msg span{color:var(--mut);font-size:13px}
+.lk-x{position:absolute;right:-4px;top:-6px;width:32px;height:32px;border-radius:50%;border:0;background:var(--s2);color:var(--fg)}
+#lk-dock.unlock .embed{position:relative;height:120px;border-radius:14px}
+#lk-dock.unlock.yt .embed{height:auto;aspect-ratio:16/9}
+.wave-wrap{position:relative;height:46px;margin-top:12px}
+.np-lyric{min-height:24px;margin-top:6px;font-size:16px;font-weight:700;color:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:color .4s,text-shadow .4s}
+.np-lyric.on{color:#fff;text-shadow:0 0 14px rgba(var(--a1),.9),0 0 30px rgba(var(--a1),.5)}
+.np-lyric .add{font-size:13px;font-weight:650;color:var(--c2)}
+.wave{position:absolute;inset:0;display:flex;align-items:center;gap:2px;pointer-events:none}
+.wave i{flex:1;border-radius:2px;background:rgba(255,255,255,.22);transition:background .25s,box-shadow .25s}
+.wave i.on{background:rgb(var(--a1));box-shadow:0 0 8px rgba(var(--a1),.6)}
+.wave i.head{background:#fff;box-shadow:0 0 10px rgba(255,255,255,.8)}
+.wave-wrap #seek{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.times{margin-top:4px!important}
+.stage.video .vinyl,.stage.video .arm,.stage.video::after,.stage.video::before{visibility:hidden}
+.sheet-x{position:sticky;top:0;float:right;margin:-4px -4px 0 0;z-index:2;height:34px;padding:0 14px;border-radius:17px;border:0;background:var(--s2);color:var(--fg);font-weight:650}
+@media(max-width:899px){
+  #np{overflow:hidden;overscroll-behavior:none;touch-action:none}
+  #np .in{height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:calc(var(--top) + 2px) 22px calc(var(--bot) + 12px)}
+  #np .nphead{flex:none;height:48px}
+  #np .stage{flex:none;width:min(84%,calc(100dvh - 440px - var(--top) - var(--bot)));min-width:150px;margin:6px auto 0 6%}
+  #np #viz,#np #link-note,#np #drm-note{display:none}
+  #np .nptitle{margin-top:auto;padding-top:10px}
+  #np .nptitle .meta{min-width:0;flex:1}
+  #np .nptitle .meta .t,#np .nptitle .meta .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #np .ctrls{margin:10px 0 8px}
+  #np .extras{margin:6px 0 0}
+  #np .extras button{font-size:12px;gap:4px;padding:0 4px;min-width:0}
+  #np .note{margin-top:8px}
+  #np .panel{position:fixed;z-index:6;left:0;right:0;bottom:0;max-height:74dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;margin:0;padding:16px 18px calc(var(--bot) + 20px);border-radius:24px 24px 0 0;background:rgba(10,14,26,.95);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--line);border-bottom:0;box-shadow:0 -20px 60px rgba(0,0,0,.6)}
+  #np .panel.on{animation:sheetUp .35s var(--ease)}
+  #np .panel .lyrics{max-height:48dvh}
+}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+/* steadier spinning record on iPhone */
+.vinyl{will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden;transform:translateZ(0)}
+.label{-webkit-mask-image:-webkit-radial-gradient(white,black);background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+.label.has-art svg{display:none}
+.stage.playing .arm{transform:rotate(var(--arm-a,0deg)) scale(1)}
+.stage.playing.tracking .arm{transition:transform 1s linear,filter 1.1s}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 [data-pl] .art::after,.qrow .art::after,[data-bk] .art::after{display:none}
 /* spinning vinyl record */
@@ -536,7 +583,6 @@ body.reading .ambient i{animation-play-state:paused}
   </div>
   <div class="npleft">
   <div class="stage" id="np-stage"><div class="vinyl"><div class="label" id="np-disc"></div></div><div class="arm" aria-hidden="true"><svg viewBox="0 0 100 160"><circle cx="78" cy="18" r="13" fill="#2b2a33" stroke="#4a4856" stroke-width="2"/><circle cx="78" cy="18" r="5" fill="#9a97a6"/><path d="M78 18 L70 112 L56 134" fill="none" stroke="#d9d6e2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="44" y="128" width="20" height="24" rx="3" transform="rotate(32 54 140)" fill="#e8e6ee"/><rect x="46" y="146" width="10" height="5" rx="1" transform="rotate(32 54 140)" fill="#3d8ef5"/></svg></div></div>
-  <div class="embed" id="embed" hidden></div><p class="lk-hint" id="lk-hint" hidden>Tap ▶ in the player once. After that, songs start on their own.</p>
   <canvas id="viz" aria-hidden="true"></canvas>
   </div>
   <div class="npright">
@@ -544,7 +590,8 @@ body.reading .ambient i{animation-play-state:paused}
     <div class="meta"><div class="t" id="np-title"></div><div class="s" id="np-artist"></div></div>
     <button class="ib" id="np-fav" aria-label="Favorite"></button>
   </div>
-  <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Seek">
+  <div class="np-lyric" id="np-lyric"></div>
+  <div class="wave-wrap"><div class="wave" id="wave" aria-hidden="true"></div><input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Seek"></div>
   <div class="times"><span id="t-cur">0:00</span><span id="t-dur">0:00</span></div>
   <div class="ctrls">
     <button class="ib sm" id="c-shuf" aria-label="Shuffle"><svg class="st" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
@@ -575,6 +622,7 @@ body.reading .ambient i{animation-play-state:paused}
 </div></div>
 
 <div id="artist" aria-hidden="true"><div class="ambient"><i></i><i></i><i></i></div><div class="ar-top"><button class="ib" id="ar-close" aria-label="Back"><svg class="st" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></div><div id="ar-body"></div></div>
+<div id="lk-dock" aria-live="polite"><div class="lk-msg"><b>One tap to start</b><span>iPhone needs you to press ▶ on this player once. After that, songs start when you tap them.</span><button class="lk-x" id="lk-x" aria-label="Close">✕</button></div><div class="embed" id="embed"></div></div>
 <div id="menu" class="overlay"><div class="msheet"><div class="mtitle"></div><div class="mitems"></div><button class="mcancel">Cancel</button></div></div>
 <div id="toast"></div>
 <div id="drop">Drop music here to add it</div>
@@ -1133,7 +1181,7 @@ const P = {
   get time() { return LINK.kind ? LINK.time : audio.currentTime || 0; },
   get dur() { return LINK.kind ? LINK.dur : audio.duration || 0; },
   play() {
-    if (LINK.kind) { try { LINK.sc ? LINK.sc.play() : LINK.yt && LINK.yt.playVideo(); } catch {} return; }
+    if (LINK.kind) { wantPlay(); try { LINK.sc ? LINK.sc.play() : LINK.yt && LINK.yt.playVideo(); } catch {} return; }
     if (actx) actx.resume(); audio.play().catch(() => {});
   },
   pause() { if (LINK.kind) { try { LINK.sc ? LINK.sc.pause() : LINK.yt && LINK.yt.pauseVideo(); } catch {} } else audio.pause(); },
@@ -1171,10 +1219,10 @@ function linkBoxes() {
   return box;
 }
 function unmountLink(keep) { // keep: the kind of player that is about to be used, so it isn't paused
-  LINK.gen++; clearInterval(LINK.poll); clearTimeout(LINK.hintT);
+  LINK.gen++; clearInterval(LINK.poll);
   if (keep !== 'soundcloud') try { LP.sc && LP.sc.pause(); } catch {}
   if (keep !== 'youtube') try { LP.yt && LP.yt.pauseVideo && LP.yt.pauseVideo(); } catch {}
-  LINK.kind = null; LINK.sc = null; LINK.yt = null; LINK.t = null; LINK.paused = true; LINK.time = 0; LINK.dur = 0;
+  LINK.kind = null; LINK.sc = null; LINK.yt = null; LINK.t = null; LINK.paused = true; LINK.time = 0; LINK.dur = 0; LINK.lastPos = null; LINK.want = 0; LINK.blocked = false; clearTimeout(LINK.wantT); setDock();
   if (!keep) { const box = $('#embed'); if (box) box.hidden = true; }
 }
 function rememberDuration(t, d) {
@@ -1184,9 +1232,37 @@ function rememberDuration(t, d) {
 }
 function onLinkPlaying() {
   if (!LINK.kind) return; LINK.paused = false; LP.played = true;
-  const h = $('#lk-hint'); if (h) h.hidden = true; clearTimeout(LINK.hintT);
+  LINK.want = 0; clearTimeout(LINK.wantT); if (LINK.blocked) { LINK.blocked = false; setDock(); }
   if (BK.speaking) bkStop(); if (BK.lock) { BK.lock = false; updateMediaSession(); } updateUI(); countPlay();
 }
+// The song only counts as playing once its time actually moves. If iPhone blocks it, show the
+// official player in a small card so one tap on its ▶ starts it (and unlocks the next songs).
+function wantPlay() {
+  LINK.want = Date.now(); clearTimeout(LINK.wantT);
+  LINK.wantT = setTimeout(() => { if (LINK.kind && LINK.want && LINK.paused) { LINK.blocked = true; setDock(); updateUI(); } }, 3200);
+}
+function linkProgress(pos) {
+  // compare with where it stood when we started watching, so tiny steps still count
+  if (LINK.lastPos == null || pos < LINK.lastPos || pos - LINK.lastPos > 5 || !LINK.paused) LINK.lastPos = pos;
+  else if (pos > LINK.lastPos + 0.3) { LINK.lastPos = pos; onLinkPlaying(); }
+  LINK.time = pos;
+  tick();
+}
+function setDock() {
+  const d = $('#lk-dock'); if (!d) return;
+  const np = $('#np').classList.contains('open') && LINK.npReady;
+  let mode = '';
+  if (LINK.kind && LINK.blocked) mode = 'unlock';
+  else if (LINK.kind === 'youtube' && np) mode = 'np-yt';
+  d.classList.toggle('yt', LINK.kind === 'youtube');
+  d.classList.toggle('unlock', mode === 'unlock'); d.classList.toggle('np-yt', mode === 'np-yt');
+  if (mode === 'np-yt') {
+    const r = $('#np-stage').getBoundingClientRect(), h = r.width * 9 / 16;
+    Object.assign(d.style, { left: r.left + 'px', top: r.top + (r.height - h) / 2 + 'px', width: r.width + 'px', height: h + 'px' });
+  } else if (!mode) Object.assign(d.style, { left: '0px', top: '0px', width: '320px', height: '180px' });
+}
+addEventListener('resize', () => setDock());
+$('#lk-x').onclick = () => { LINK.blocked = false; LINK.want = 0; setDock(); updateUI(); };
 const SC_OPTS = { visual: false, color: '#3d8ef5', show_artwork: false, show_comments: false, sharing: false, buying: false, download: false, show_playcount: false, hide_related: true, show_teaser: false, show_user: true };
 function scMade(url, autoplay) { // build the SoundCloud player once (with the first song) and hook up its events
   if (LP.scReady) return LP.scReady;
@@ -1198,10 +1274,9 @@ function scMade(url, autoplay) { // build the SoundCloud player once (with the f
     const w = SC.Widget($('#sc-frame')); const E = SC.Widget.Events;
     await new Promise((res) => w.bind(E.READY, res));
     const mine = () => LINK.kind === 'soundcloud' && Date.now() - LINK.at > 600;
-    w.bind(E.PLAY, () => { if (LINK.kind === 'soundcloud') onLinkPlaying(); });
     w.bind(E.PAUSE, () => { if (mine()) { LINK.paused = true; updateUI(); saveState(); } });
     w.bind(E.FINISH, () => { if (mine()) { LINK.paused = true; onEnded(); } });
-    w.bind(E.PLAY_PROGRESS, (e) => { if (LINK.kind === 'soundcloud') { LINK.time = e.currentPosition / 1000; tick(); } });
+    w.bind(E.PLAY_PROGRESS, (e) => { if (LINK.kind === 'soundcloud') linkProgress(e.currentPosition / 1000); });
     w.bind(E.ERROR, () => { if (mine()) toast('SoundCloud couldn’t play this song here.', 3500); });
     LP.sc = w; return w;
   })().catch((e) => { LP.scReady = null; throw e; }));
@@ -1219,7 +1294,7 @@ function ytMade() { // build the YouTube player once and hook up its events
           onReady: res,
           onStateChange: (e) => {
             if (LINK.kind !== 'youtube') return;
-            if (e.data === 1) { rememberDuration(LINK.t, LP.yt.getDuration()); onLinkPlaying(); }
+            if (e.data === 1) rememberDuration(LINK.t, LP.yt.getDuration());
             else if (e.data === 2) { LINK.paused = true; updateUI(); saveState(); }
             else if (e.data === 0 && Date.now() - LINK.at > 1500) { LINK.paused = true; onEnded(); }
           },
@@ -1233,7 +1308,8 @@ function ytMade() { // build the YouTube player once and hook up its events
 async function mountLink(t, autoplay, startAt) {
   unmountLink(t.kind);
   const gen = LINK.gen;
-  LINK.kind = t.kind; LINK.t = t; LINK.at = Date.now(); LINK.time = startAt || 0; LINK.dur = t.duration || 0;
+  LINK.kind = t.kind; LINK.t = t; LINK.at = Date.now(); LINK.time = startAt || 0; LINK.dur = t.duration || 0; LINK.lastPos = null;
+  if (autoplay) wantPlay();
   const box = linkBoxes(); box.hidden = false; box.classList.toggle('yt', t.kind === 'youtube'); box.classList.toggle('sc', t.kind === 'soundcloud');
   LP.scBox.hidden = t.kind !== 'soundcloud'; LP.ytBox.hidden = t.kind !== 'youtube';
   if (t.kind === 'soundcloud') {
@@ -1256,17 +1332,11 @@ async function mountLink(t, autoplay, startAt) {
     const o = { videoId: t.ytId, startSeconds: Math.floor(startAt || 0) };
     if (autoplay) y.loadVideoById(o); else y.cueVideoById(o);
     y.setVolume(audio.volume * 100);
-    LINK.poll = setInterval(() => { if (gen === LINK.gen && y.getCurrentTime) { LINK.time = y.getCurrentTime() || 0; tick(); } }, 500);
+    LINK.poll = setInterval(() => { if (gen === LINK.gen && y.getCurrentTime) linkProgress(y.getCurrentTime() || 0); }, 400);
   }
-  // iPhone may still block the very first song until the player itself is tapped once: say so, but don't change page
-  if (autoplay) LINK.hintT = setTimeout(() => {
-    if (gen !== LINK.gen || !LINK.paused) return;
-    const h = $('#lk-hint'); if (h) h.hidden = false;
-    toast('Tap the song again, then ▶ in the player once. After that songs start on their own.', 5000);
-  }, 3500);
 }
 
-function toggle() { if (!current()) { const l = visibleSongs(); if (l.length) playList(l.map(libTrack), 0); return; } if (P.paused) { P.play(); if (LINK.kind && !LP.played && /iPhone|iPad|iPod/.test(navigator.userAgent)) setTimeout(() => { if (LINK.paused) openNP(); }, 900); } else P.pause(); }
+function toggle() { if (!current()) { const l = visibleSongs(); if (l.length) playList(l.map(libTrack), 0); return; } if (P.paused) P.play(); else P.pause(); }
 function next(auto = false) {
   if (!S.queue.length) return;
   if (auto && S.repeat === 'one') { P.seek(0); P.play(); return; }
@@ -1329,7 +1399,8 @@ function saveState() {
 function updateUI() {
   const t = current(); const playing = !P.paused && !!t;
   const isLink = !!(t && t.link);
-  $('#np-stage').hidden = isLink && t.kind === 'youtube'; $('#link-note').hidden = !isLink;
+  $('#np-stage').classList.toggle('video', isLink && t.kind === 'youtube'); $('#link-note').hidden = !isLink;
+  const st = $('#np-stage'); if (playing !== st.classList.contains('playing')) { clearTimeout(LINK.armT); st.classList.remove('tracking'); if (playing) LINK.armT = setTimeout(() => st.classList.add('tracking'), 1200); }
   $('#np-stage').classList.toggle('playing', playing); $('#mini').classList.toggle('playing', playing);
   $('#drm-note').hidden = !(isLink && t.kind === 'soundcloud' && S.noDrm);
   if (isLink) $('#link-src').textContent = t.kind === 'youtube' ? 'YouTube' : 'SoundCloud';
@@ -1342,10 +1413,10 @@ function updateUI() {
   if (t) {
     const cv = coverOf(t);
     $('#m-title').textContent = t.title; $('#m-artist').textContent = t.artist || '';
-    $('#m-art').innerHTML = artHTML(cv);
+    if ($('#m-art').dataset.src !== (cv || '')) { $('#m-art').dataset.src = cv || ''; $('#m-art').innerHTML = artHTML(cv); }
     $('#np-title').textContent = t.title; $('#np-artist').textContent = [t.artist, t.album].filter(Boolean).join(' — ');
     const disc = $('#np-disc'); const want = cv || '';
-    if (disc.dataset.src !== want) { disc.dataset.src = want; disc.innerHTML = cv ? `<img src="${esc(cv)}" alt="">` : IC.note; }
+    if (disc.dataset.src !== want) { disc.dataset.src = want; disc.style.backgroundImage = cv ? `url("${cv.replace(/"/g, '%22')}")` : ''; disc.classList.toggle('has-art', !!cv); disc.innerHTML = cv ? '' : IC.note; buildWave(t.key || t.title); }
     disc.classList.toggle('paused', !playing);
     setTint(cv);
     if (playing) startViz();
@@ -1363,6 +1434,21 @@ function updateTime() {
   const p = d ? (c / d) * 100 : 0;
   if (!seeking) for (const [sk, cur] of [['#seek', '#t-cur'], ['#m-seek', '#m-cur']]) { const el = $(sk); el.value = d ? Math.round((c / d) * 1000) : 0; el.style.setProperty('--p', p + '%'); $(cur).textContent = fmt(c); }
   $('#t-dur').textContent = fmt(d); $('#m-dur').textContent = fmt(d);
+  paintWave(p / 100);
+  // the tonearm creeps in towards the label as the song plays, like a real record
+  $('#np-stage .arm').style.setProperty('--arm-a', (Math.min(1, p / 100) * 21).toFixed(2) + 'deg');
+}
+let waveN = 0, waveOn = -1;
+function buildWave(seed) {
+  let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
+  const n = 56, v = []; let last = 0.5;
+  for (let i = 0; i < n; i++) { last = last * 0.55 + rnd() * 0.45; const env = 0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, (i + 3) / n)); v.push(Math.max(0.14, Math.min(1, last * env * 1.5))); }
+  $('#wave').innerHTML = v.map((x) => `<i style="height:${Math.round(x * 100)}%"></i>`).join(''); waveN = n; waveOn = -1;
+}
+function paintWave(f) {
+  if (!waveN) return; const k = Math.round(f * waveN); if (k === waveOn) return; waveOn = k;
+  $$('#wave i').forEach((b, i) => { b.classList.toggle('on', i < k); b.classList.toggle('head', i === k - 1); });
 }
 for (const [sk, cur] of [['#seek', '#t-cur'], ['#m-seek', '#m-cur']]) {
   const el = $(sk);
@@ -1380,7 +1466,7 @@ $('#mini').addEventListener('click', (e) => {
   if (innerWidth >= 900 && !e.target.closest('#m-open')) return; // on a Mac only the cover/title opens Now Playing
   openNP();
 });
-function showQueue() { const p = $('#p-queue'); if (!p.classList.contains('on')) $('#x-queue').click(); else setTimeout(() => p.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); }
+function showQueue() { const p = $('#p-queue'); if (!p.classList.contains('on')) $('#x-queue').click(); else setTimeout(() => wideNP() && p.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); }
 function cycleRepeat() { S.repeat = { off: 'all', all: 'one', one: 'off' }[S.repeat]; ls.set('repeat', S.repeat); toast({ off: 'Repeat off', all: 'Repeat all', one: 'Repeat this song' }[S.repeat]); updateUI(); }
 /* volume (iPhone and iPad don't let web pages change volume, so the slider is hidden there) */
 S.vol = ls.get('vol', 1);
@@ -1390,8 +1476,9 @@ function setVol(v, save = true) {
 }
 for (const el of $$('.vol-ctl input')) el.addEventListener('input', () => setVol(el.value / 100));
 if (isIOS) $$('.vol-ctl').forEach((x) => (x.style.display = 'none'));
-function openNP() { $('#np').classList.add('open'); $('#np').setAttribute('aria-hidden', 'false'); renderQueue(); startViz(); }
-function closeNP() { $('#np').classList.remove('open'); $('#np').setAttribute('aria-hidden', 'true'); }
+const wideNP = () => innerWidth >= 900;
+function openNP() { $('#np').classList.add('open'); $('#np').setAttribute('aria-hidden', 'false'); $('#np').scrollTop = 0; renderQueue(); startViz(); lyricTick(true); clearTimeout(LINK.npT); LINK.npT = setTimeout(() => { LINK.npReady = true; setDock(); }, 520); }
+function closeNP() { $('#np').classList.remove('open'); $('#np').setAttribute('aria-hidden', 'true'); clearTimeout(LINK.npT); LINK.npReady = false; setDock(); }
 $('#np-close').onclick = closeNP;
 let ty0 = null;
 $('#np').addEventListener('touchstart', (e) => { ty0 = $('#np').scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
@@ -1409,7 +1496,7 @@ $('#np-more').onclick = () => {
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 $('#x-speed').onclick = () => { if (current()?.link) return toast('Speed works on saved songs only'); S.rate = RATES[(RATES.indexOf(S.rate) + 1) % RATES.length]; ls.set('rate', S.rate); audio.defaultPlaybackRate = S.rate; audio.playbackRate = S.rate; updateUI(); toast('Speed ' + S.rate + '×'); };
 $('#x-fx').onclick = () => { $('#p-fx').classList.toggle('on'); $('#x-fx').classList.toggle('on', $('#p-fx').classList.contains('on') || fxOn); };
-$('#x-queue').onclick = () => { const p = $('#p-queue'); p.classList.toggle('on'); $('#x-queue').classList.toggle('on', p.classList.contains('on')); if (p.classList.contains('on')) { renderQueue(); p.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+$('#x-queue').onclick = () => { const p = $('#p-queue'); p.classList.toggle('on'); $('#x-queue').classList.toggle('on', p.classList.contains('on')); if (p.classList.contains('on')) { renderQueue(); if (wideNP()) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
 
 /* sleep timer */
 let sleepTick;
@@ -1546,13 +1633,14 @@ function parseLyrics(txt) {
 function renderLyrics() {
   const box = $('#ly-body'); if (!box || !$('#p-lyrics').classList.contains('on')) return;
   const t = current(); const s = t && t.lib && byId(t.lib);
-  LY.key = t ? t.key : null; LY.cur = -1; LY.lines = [];
+  loadLy(t); LY.lines = [];
   if (!t) { box.innerHTML = '<p class="muted">Play a song first.</p>'; return; }
   if (!s) { box.innerHTML = '<p class="muted">Add this song to your library (tap + next to it) to save lyrics for it.</p>'; return; }
   if (!s.lyrics) {
     box.innerHTML = `<p class="muted small">Paste the words for <b>${esc(s.title)}</b>, or load a synced <b>.lrc</b> file. They’re saved on this phone with the song. Lines in a .lrc file light up exactly in time; plain lyrics follow along roughly.</p>
       <textarea id="ly-in" rows="8" placeholder="Paste lyrics here"></textarea>
-      <div class="bar"><button class="pill grad" id="ly-save">Save lyrics</button><button class="pill" id="ly-file">Load .lrc file</button></div>`;
+      <div class="bar"><button class="pill grad" id="ly-save">Save lyrics</button><button class="pill" id="ly-find">Find the words</button><button class="pill" id="ly-file">Load .lrc file</button></div>
+      <p class="muted small">“Find the words” opens a web search in Safari. Copy the lyrics, come back, paste them above and tap Save.</p>`;
     return;
   }
   const p = parseLyrics(s.lyrics); LY.lines = p.lines; LY.synced = p.synced;
@@ -1560,23 +1648,33 @@ function renderLyrics() {
     <p class="muted small" style="margin:0 0 8px">${LY.synced ? 'Synced lyrics · tap a line to jump to it' : 'Plain lyrics follow along roughly. A .lrc file lights up exactly in time.'}</p><div class="bar"><button class="pill" id="ly-edit">Edit</button><button class="pill" id="ly-rm">Clear</button></div>`;
   lyricTick(true);
 }
+function loadLy(t) {
+  const s = t && t.lib && byId(t.lib); LY.key = t ? t.key : null; LY.cur = -2;
+  const p = parseLyrics((s && s.lyrics) || ''); LY.lines = p.lines; LY.synced = p.synced;
+}
 function lyricTick(force) {
-  if (!$('#p-lyrics').classList.contains('on') || !$('#np').classList.contains('open')) return;
-  const t = current(); if (t && t.key !== LY.key) return renderLyrics();
-  if (!LY.lines.length) return;
+  if (!$('#np').classList.contains('open')) return;
+  const t = current(), sheet = $('#p-lyrics').classList.contains('on');
+  if ((t ? t.key : null) !== LY.key) { if (sheet) return renderLyrics(); loadLy(t); force = true; }
+  const line = $('#np-lyric');
+  if (!LY.lines.length) { if (force) { const s = t && t.lib && byId(t.lib); line.innerHTML = s ? '<span class="add">＋ Add lyrics</span>' : ''; line.classList.remove('on'); } return; }
   const now = P.time, dur = P.dur; let i = -1;
   if (LY.synced) { for (let k = 0; k < LY.lines.length; k++) { if (LY.lines[k].t <= now + 0.2) i = k; else break; } }
   else if (dur) i = Math.min(LY.lines.length - 1, Math.floor((now / dur) * LY.lines.length));
   if (i === LY.cur && !force) return; LY.cur = i;
+  line.textContent = i >= 0 ? LY.lines[i].text || '♪' : LY.lines[0].text; line.classList.toggle('on', i >= 0);
+  if (!sheet) return;
   $$('#ly-lines p').forEach((p, k) => { p.classList.toggle('on', k === i); p.classList.toggle('past', k < i); });
   const el = $(`#ly-lines p[data-li="${i}"]`); const box = $('#ly-lines');
   if (el && box) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: force ? 'auto' : 'smooth' });
 }
-$('#x-lyrics').onclick = () => { const p = $('#p-lyrics'); p.classList.toggle('on'); $('#x-lyrics').classList.toggle('on', p.classList.contains('on')); if (p.classList.contains('on')) { renderLyrics(); p.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+$('#np-lyric').addEventListener('click', () => { if (!$('#p-lyrics').classList.contains('on')) $('#x-lyrics').click(); });
+$('#x-lyrics').onclick = () => { const p = $('#p-lyrics'); p.classList.toggle('on'); $('#x-lyrics').classList.toggle('on', p.classList.contains('on')); if (p.classList.contains('on')) { renderLyrics(); if (wideNP()) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
 $('#p-lyrics').addEventListener('click', async (e) => {
   const t = current(); const s = t && t.lib && byId(t.lib); if (!s) return;
   if (e.target.closest('#ly-save')) { const v = $('#ly-in').value.trim(); if (!v) return toast('Paste some lyrics first'); s.lyrics = v; await idb.put('songs', s); toast('Lyrics saved'); return renderLyrics(); }
   if (e.target.closest('#ly-file')) return $('#ly-file-in').click();
+  if (e.target.closest('#ly-find')) return window.open('https://www.google.com/search?q=' + encodeURIComponent(`${s.title} ${s.artist || ''} lyrics`), '_blank', 'noopener');
   if (e.target.closest('#ly-edit')) { const v = s.lyrics; s.lyrics = ''; renderLyrics(); $('#ly-in').value = v; s.lyrics = v; return; }
   if (e.target.closest('#ly-rm')) { if (!confirm('Clear the lyrics for this song?')) return; s.lyrics = ''; await idb.put('songs', s); return renderLyrics(); }
   const line = e.target.closest('#ly-lines p'); if (line && LY.synced) P.seek(LY.lines[+line.dataset.li].t);
@@ -2564,6 +2662,13 @@ $('#drm-open').addEventListener('click', (e) => { e.preventDefault(); const t = 
 addEventListener('online', () => { if (S.tab === 'discover' && !$('#ia-results').children.length) iaSearch(true); });
 init();
 
+/* Now Playing panels open as sheets on phones: one at a time, each with a Done button */
+const PANELS = { 'p-fx': 'x-fx', 'p-lyrics': 'x-lyrics', 'p-queue': 'x-queue' };
+const panelOff = (pid) => { $('#' + pid).classList.remove('on'); const b = PANELS[pid]; $('#' + b).classList.toggle('on', b === 'x-fx' && fxOn); };
+for (const [pid, bid] of Object.entries(PANELS)) {
+  const x = document.createElement('button'); x.className = 'sheet-x'; x.textContent = 'Done'; x.onclick = () => panelOff(pid); $('#' + pid).prepend(x);
+  $('#' + bid).addEventListener('click', () => { if ($('#' + pid).classList.contains('on')) for (const o of Object.keys(PANELS)) if (o !== pid && $('#' + o).classList.contains('on')) panelOff(o); });
+}
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
 </script>
 </body>
