@@ -329,6 +329,7 @@ kbd{background:var(--s3);border-radius:6px;padding:1px 6px;font:12px ui-monospac
 .bk-text span:hover{color:var(--fg)}
 .bk-text span.on{color:var(--fg);background:rgba(255,107,61,.22);box-shadow:0 0 0 3px rgba(255,107,61,.22)}
 .bk-ctrls{justify-content:center;gap:26px}
+body.reading .ambient i{animation-play-state:paused}
 .bk-tip{display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;margin:0 0 12px;padding:12px 14px;font-size:13px;color:var(--mut);border:1px solid rgba(255,107,61,.35);background:rgba(255,107,61,.08)}
 .bk-tip b{color:var(--fg);font-size:14px}
 #bk-status{text-align:center;margin:-4px 0 10px}
@@ -1070,7 +1071,7 @@ function rememberDuration(t, d) {
   const s = t.lib && byId(t.lib);
   if (s && Math.abs((s.duration || 0) - d) > 1) { s.duration = d; t.duration = d; idb.put('songs', s); renderLibrary(); }
 }
-function onLinkPlaying() { if (!LINK.kind) return; LINK.paused = false; if (BK.speaking) bkStop(); updateUI(); countPlay(); }
+function onLinkPlaying() { if (!LINK.kind) return; LINK.paused = false; if (BK.speaking) bkStop(); if (BK.lock) { BK.lock = false; updateMediaSession(); } updateUI(); countPlay(); }
 async function mountLink(t, autoplay, startAt) {
   unmountLink();
   const gen = LINK.gen;
@@ -1208,7 +1209,7 @@ function updateUI() {
     $('#np-fav').innerHTML = s && s.fav ? IC.heartF : IC.heart; $('#np-fav').style.visibility = s ? '' : 'hidden';
     document.title = (playing ? '▶ ' : '') + t.title + ' · Wavehouse';
   } else { document.title = 'Wavehouse'; setTint(null); }
-  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = t ? (playing ? 'playing' : 'paused') : 'none';
+  if ('mediaSession' in navigator && !BK.lock) navigator.mediaSession.playbackState = t ? (playing ? 'playing' : 'paused') : 'none';
   $$('.row[data-id]').forEach((r) => r.classList.toggle('playing', !!(t && t.lib === r.dataset.id)));
   updateTime();
 }
@@ -1301,7 +1302,7 @@ $('#q-list').addEventListener('click', (e) => {
 
 /* Media Session (lock screen) */
 function updateMediaSession() {
-  if (!('mediaSession' in navigator)) return;
+  if (!('mediaSession' in navigator) || BK.lock) return;
   const t = current(); if (!t) return;
   const cv = coverOf(t);
   try {
@@ -1310,7 +1311,8 @@ function updateMediaSession() {
 }
 function positionState() { try { const d = P.dur; if ('mediaSession' in navigator && navigator.mediaSession.setPositionState && isFinite(d) && d > 0) navigator.mediaSession.setPositionState({ duration: d, playbackRate: LINK.kind ? 1 : audio.playbackRate, position: Math.min(P.time, d) }); } catch {} }
 if ('mediaSession' in navigator) {
-  const h = { play: () => toggle(), pause: () => P.pause(), previoustrack: prev, nexttrack: () => next(), seekbackward: (d) => seekBy(-(d.seekOffset || 10)), seekforward: (d) => seekBy(d.seekOffset || 10), seekto: (d) => { P.seek(d.seekTime); positionState(); }, stop: () => P.pause() };
+  const bk = (fn, music) => (...a) => (BK.lock ? fn(...a) : music(...a)); // lock-screen buttons control the book while one is playing
+  const h = { play: bk(() => bkPlay(), () => toggle()), pause: bk(() => bkStop(), () => P.pause()), previoustrack: bk(() => bkSkip(-1), prev), nexttrack: bk(() => bkSkip(1), () => next()), seekbackward: bk(() => bkSkip(-1), (d) => seekBy(-(d.seekOffset || 10))), seekforward: bk(() => bkSkip(1), (d) => seekBy(d.seekOffset || 10)), seekto: bk(() => {}, (d) => { P.seek(d.seekTime); positionState(); }), stop: bk(() => bkStop(), () => P.pause()) };
   for (const k in h) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch {} }
 }
 
@@ -1789,7 +1791,7 @@ document.addEventListener('touchstart', (e) => {
 }, { passive: true });
 
 /* ---------- Books: PDFs read out loud with the device's own voices ---------- */
-const BK = { books: [], open: null, speaking: false, gen: 0 };
+const BK = { books: [], open: null, speaking: false, gen: 0, lock: false };
 const bkPos = (b) => ls.get('bk:' + b.id, { page: 0, sent: 0 });
 const bkHue = (t) => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 const bkCover = (b, cls = 'bk-cover') => `<div class="${cls}" style="--h:${bkHue(b.title)}">${esc(b.title.slice(0, 60))}</div>`;
@@ -1939,7 +1941,7 @@ function renderReader() {
     ${kkOn() || ls.get('kkhint', 0) ? '' : `<button class="card bk-tip" id="bk-studio"><b>✨ Want it to sound like a real person?</b><span>Try the Studio voice: a natural AI reader that runs on your device. Tap to choose.</span></button>`}
     <div class="muted small" id="bk-status" hidden></div>
     <div class="card bk-text" id="bk-text" data-page="${pos.page}">${sents.length ? sents.map((x, i) => `<span data-si="${i}"${i === pos.sent ? ' class="on"' : ''}>${esc(x.trim())}</span>${/\n$/.test(x) ? '<br><br>' : ' '}`).join('') : '<span class="muted">(This page has no text.)</span>'}</div>
-    <p class="muted small">Tap any sentence to start reading from there. ${isIOS ? 'On iPhone, reading stops if the screen locks or you leave the app.' : ''}</p>`;
+    <p class="muted small">Tap any sentence to start reading from there. ${kkOn() ? 'The Studio voice keeps reading with the screen locked or in another app, and you can pause it from the lock screen.' : 'To keep reading with the screen locked, choose a ✨ Studio voice (the device voices stop when the screen locks).'}</p>`;
   const on = $('#bk-text .on'); if (on) on.scrollIntoView({ block: 'center' });
 }
 function bkHighlight() {
@@ -2003,7 +2005,7 @@ function bkSpeak() {
   const { text: said, n } = bkChunk(b, pos);
   if (kkOn()) return kkSpeak(b, said, n);
   if (!window.speechSynthesis) return;
-  const gen = ++BK.gen; speechSynthesis.cancel();
+  const gen = ++BK.gen; const busy = speechSynthesis.speaking || speechSynthesis.pending; if (busy) speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(bkSay(said));
   const v = bkVoice(); if (v) { u.voice = v; u.lang = v.lang; }
   u.rate = ls.get('bkrate', 1) * 0.96; u.pitch = 1;
@@ -2011,16 +2013,22 @@ function bkSpeak() {
   u.onerror = (e) => { if (gen !== BK.gen || e.error === 'interrupted' || e.error === 'canceled') return; bkStop(); toast('Reading stopped'); };
   let started = false; u.onstart = () => { started = true; };
   // Some browsers drop a sentence queued right after stopping the last one: wait a moment, and retry once if it never starts.
-  setTimeout(() => { if (gen !== BK.gen) return; speechSynthesis.speak(u); setTimeout(() => { if (gen === BK.gen && BK.speaking && !started && !speechSynthesis.speaking) { speechSynthesis.cancel(); setTimeout(() => gen === BK.gen && speechSynthesis.speak(u), 80); } }, 2500); }, 80);
+  setTimeout(() => { if (gen !== BK.gen) return; speechSynthesis.speak(u); setTimeout(() => { if (gen === BK.gen && BK.speaking && !started && !speechSynthesis.speaking) { speechSynthesis.cancel(); setTimeout(() => gen === BK.gen && speechSynthesis.speak(u), 80); } }, 2500); }, busy ? 80 : 0);
   bkHighlight();
 }
 function bkPlay() {
+  if (!BK.open) return;
   if (!kkOn() && !window.speechSynthesis) return toast('This browser can’t read aloud');
   if (current() && !P.paused) P.pause();
-  if (kkOn()) kkCtx(); // start sound inside the tap, as iPhone requires
-  BK.speaking = true; bkSpeak(); renderPlayBtn();
+  if (kkOn()) kkUnlock(); // start the player inside the tap, as iPhone requires
+  BK.speaking = true; BK.lock = true; document.body.classList.add('reading'); bkMeta(); bkSpeak(); renderPlayBtn();
 }
-function bkStop() { BK.speaking = false; BK.gen++; try { window.speechSynthesis && speechSynthesis.cancel(); } catch {} kkHush(); bkStatus(''); renderPlayBtn(); }
+function bkStop() { BK.speaking = false; BK.gen++; try { window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending) && speechSynthesis.cancel(); } catch {} kkHush(); bkStatus(''); document.body.classList.remove('reading'); if (BK.lock && 'mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; renderPlayBtn(); }
+function bkSkip(d) { if (!BK.open) return; bkStep(d); bkHighlight(); if (BK.speaking) bkSpeak(); bkMeta(); }
+function bkMeta() { // what the lock screen shows while a book is read
+  const b = BK.open; if (!b || !('mediaSession' in navigator)) return; const p = bkPos(b);
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title: b.title, artist: `Page ${p.page + 1} of ${b.pages.length}`, album: 'Wavehouse Books', artwork: [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] }); navigator.mediaSession.playbackState = BK.speaking ? 'playing' : 'paused'; } catch {}
+}
 function bkStatus(t) { const e = $('#bk-status'); if (e) { e.textContent = t; e.hidden = !t; } }
 
 /* Studio voice: Kokoro (Apache-2.0), a natural AI voice that runs on this device after a one-time download. */
@@ -2040,7 +2048,28 @@ function kkCtx() {
   if (KK.ctx.state !== 'running') KK.ctx.resume().catch(() => {});
   return KK.ctx;
 }
-function kkHush() { if (KK.src) { try { KK.src.onended = null; KK.src.stop(); } catch {} KK.src = null; } }
+function kkHush() { if (KK.src) { try { KK.src.onended = null; KK.src.stop(); } catch {} KK.src = null; } if (KK.el) { KK.el.onended = null; try { KK.el.pause(); } catch {} } }
+// Sentence audio → a WAV file (with the pause after it built in), played by one <audio> element.
+// An <audio> element keeps playing with the screen locked, and moving to the next sentence needs no timers.
+function kkWav(pcm, sr, gapMs = 0) {
+  const pad = Math.round((sr * gapMs) / 1000), n = pcm.length + pad, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function kkEl() { if (!KK.el) { KK.el = new Audio(); KK.el.setAttribute('playsinline', ''); KK.el.preload = 'auto'; } return KK.el; }
+function kkUnlock() { // a moment of silence played inside the tap lets later sentences start on their own
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  const el = kkEl(); if (KK.unlocked) return; KK.silent = KK.silent || kkWav(new Float32Array(2400), 24000);
+  el.src = KK.silent; el.play().then(() => { KK.unlocked = true; }).catch(() => {});
+}
+function kkPlay(url, onDone) {
+  const el = kkEl(); if (KK.url && KK.url !== url) URL.revokeObjectURL(KK.url); KK.url = url;
+  el.onended = onDone; el.src = url; el.playbackRate = 1;
+  return el.play();
+}
 // Fastest way this device can run it: the graphics chip (WebGPU) if there is one, else the processor.
 async function kkPlan() {
   if (ls.get('kkdev', '') === 'wasm') return { device: 'wasm', dtype: 'q8', mb: 115 };
@@ -2071,7 +2100,7 @@ function kkGen(text) {
   if (KK.cache.has(key)) return KK.cache.get(key);
   const p = kkLoad().then(() => new Promise((res, rej) => { const id = ++KK.id; KK.pend.set(id, { res, rej }); KK.w.postMessage({ type: 'gen', id, text, voice, speed }); }));
   KK.cache.set(key, p); p.catch(() => KK.cache.delete(key));
-  while (KK.cache.size > 8) KK.cache.delete(KK.cache.keys().next().value);
+  while (KK.cache.size > 12) KK.cache.delete(KK.cache.keys().next().value);
   return p;
 }
 async function kkSpeak(b, said, n = 1) {
@@ -2083,20 +2112,21 @@ async function kkSpeak(b, said, n = 1) {
   catch (e) { clearTimeout(slow); console.error(e); if (gen !== BK.gen) return; bkStop(); toast('The Studio voice couldn’t start here. Switched back to the device voice.', 5000); ls.set('bkengine', 'device'); renderReader(); return; }
   if (gen !== BK.gen || !BK.speaking) return;
   bkStatus('');
-  bkPeek(b, 3).forEach((x) => kkGen(bkSay(x)).catch(() => {})); // get the next sentences ready while this one plays
-  const ctx = kkCtx(), buf = ctx.createBuffer(1, a.pcm.length, a.sr); buf.copyToChannel(a.pcm, 0);
-  const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); KK.src = src;
-  src.onended = () => { if (KK.src === src) KK.src = null; if (gen !== BK.gen || !BK.speaking) return; bkNextAfter(gen, b, said, n); };
-  src.start();
+  bkPeek(b, 6).forEach((x) => kkGen(bkSay(x)).catch(() => {})); // get the next sentences ready while this one plays
+  kkPlay(kkWav(a.pcm, a.sr, bkGap(said, true)), () => {
+    if (gen !== BK.gen || !BK.speaking) return;
+    if (bkStep(n)) { bkHighlight(); bkMeta(); bkSpeak(); }
+    else { const p = bkPos(b); bkSet(b, p.page, b.pages[p.page].length); bkStop(); bkHighlight(); toast('The end'); }
+  }).catch((e) => { if (gen !== BK.gen) return; console.warn(e); bkStop(); toast('Tap play to carry on reading'); });
 }
 async function kkUse(v) {
-  kkCtx(); // unlock sound while we still have the tap
+  kkUnlock(); // unlock sound while we still have the tap
   const first = !ls.get('kkok', 0), plan = first ? await kkPlan() : null;
   if (first && !confirm(`The Studio voice downloads about ${plan.mb} MB once (use Wi-Fi), then works offline. It runs on your device, so on older phones it may pause between sentences. Download it now?`)) return;
   ls.set('bkengine', 'studio'); ls.set('kkvoice', v.id); ls.set('kkhint', 1);
-  const was = BK.speaking; kkCtx(); renderReader();
+  const was = BK.speaking; renderReader();
   if (was) bkSpeak();
-  else { const gen = ++BK.gen; BK.speaking = false; kkGen('Hi! I’m ' + v.name + '. Shall we start reading?').then((a) => { if (gen !== BK.gen) return; const ctx = kkCtx(), buf = ctx.createBuffer(1, a.pcm.length, a.sr); buf.copyToChannel(a.pcm, 0); kkHush(); const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); KK.src = src; src.start(); bkStatus(''); toast('Studio voice ready ✨'); }).catch((e) => { console.error(e); bkStatus(''); ls.set('bkengine', 'device'); renderReader(); toast('The Studio voice couldn’t start on this device. Using the device voice.', 5000); }); if (!KK.ready) bkStatus('Downloading the Studio voice… (one time only)'); }
+  else { const gen = ++BK.gen; BK.speaking = false; kkGen('Hi! I’m ' + v.name + '. Shall we start reading?').then((a) => { if (gen !== BK.gen) return; kkHush(); kkPlay(kkWav(a.pcm, a.sr), null).catch(() => {}); bkStatus(''); toast('Studio voice ready ✨'); }).catch((e) => { console.error(e); bkStatus(''); ls.set('bkengine', 'device'); renderReader(); toast('The Studio voice couldn’t start on this device. Using the device voice.', 5000); }); if (!KK.ready) bkStatus('Downloading the Studio voice… (one time only)'); }
 }
 function renderPlayBtn() { const b = $('#bk-play'); if (b) { b.innerHTML = BK.speaking ? IC.pause : IC.play; b.setAttribute('aria-label', BK.speaking ? 'Pause' : 'Read aloud'); } }
 $('#bk-reader').addEventListener('click', (e) => {
@@ -2131,7 +2161,7 @@ function pickDeviceVoice() {
   menu('Choose a language', langs.map((l) => ({ label: langName(l), icon: IC.note, fn: () => setTimeout(() => voicesFor(l), 60) })));
 }
 if (window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => { if (BK.open) renderReader(); });
-audio.addEventListener('play', () => { if (BK.speaking) bkStop(); });
+audio.addEventListener('play', () => { if (BK.speaking) bkStop(); if (BK.lock) { BK.lock = false; updateMediaSession(); } });
 async function loadBooks() {
   try { BK.books = (await idb.all('books')) || []; } catch (e) { console.error(e); }
   for (const b of BK.books) if (!b.v) { // added before the reading upgrade: re-split into whole sentences
