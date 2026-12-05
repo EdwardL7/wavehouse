@@ -1125,6 +1125,12 @@ function toggle() { if (!current()) { const l = visibleSongs(); if (l.length) pl
 function next(auto = false) {
   if (!S.queue.length) return;
   if (auto && S.repeat === 'one') { P.seek(0); P.play(); return; }
+  // Screen locked or in another app: SoundCloud/YouTube players can't start there, so carry on with the next song saved on this device.
+  if (auto && document.hidden && !LINK.kind) {
+    const n = S.queue.length, order = [...Array(n).keys()].map((k) => (S.idx + 1 + k) % n).filter((j) => S.repeat === 'all' || j > S.idx);
+    const j = order.find((j) => !S.queue[j].kind && j !== S.idx);
+    if (j !== undefined) return loadTrack(j, true);
+  }
   if (S.idx + 1 < S.queue.length) return loadTrack(S.idx + 1, true);
   if (S.repeat === 'all' || !auto) {
     if (S.repeat === 'all') return loadTrack(0, true);
@@ -1797,9 +1803,9 @@ function splitSentences(text) {
   const out = [];
   for (let x of raw) {
     x = x.replaceAll(D, '.').trim(); if (!x) continue;
-    while (x.length > 260) { let cut = x.lastIndexOf(', ', 240); if (cut < 80) cut = x.lastIndexOf(' ', 240); if (cut < 40) cut = 240; out.push(x.slice(0, cut + 1).trim()); x = x.slice(cut + 1).trim(); }
+    while (x.length > 420) { let cut = Math.max(x.lastIndexOf('; ', 400), x.lastIndexOf(', ', 400)); if (cut < 120) cut = x.lastIndexOf(' ', 400); if (cut < 40) cut = 400; out.push(x.slice(0, cut + 1).trim()); x = x.slice(cut + 1).trim(); }
     // keep a quote's speech tag with it ("Where?" he asked.) and don't leave tiny scraps on their own
-    if (out.length && (/^[a-z]/.test(x) || x.length < 4 || !/[A-Za-z0-9]/.test(x)) && out[out.length - 1].length < 240) out[out.length - 1] += ' ' + x; else out.push(x);
+    if (out.length && (/^[a-z]/.test(x) || x.length < 4 || !/[A-Za-z0-9]/.test(x)) && out[out.length - 1].length < 400) out[out.length - 1] += ' ' + x; else out.push(x);
   }
   return out;
 }
@@ -1824,7 +1830,7 @@ async function addBook(file) {
     await doc.destroy();
     const pages = bookPages(raw), chars = pages.reduce((a, p) => a + p.join('').length, 0);
     if (chars < 40) { toast('This PDF has no readable text (it may be scanned pictures of pages), so it can’t be read aloud.', 6000); return; }
-    const b = { id: uid(), title, file: file.name, pages, added: Date.now() };
+    const b = { id: uid(), title, file: file.name, pages, added: Date.now(), v: 2 };
     await idb.put('books', b); BK.books.push(b); renderBooks();
     toast(`Added “${title}” · ${pages.length} pages`, 3500);
   } catch (e) { console.error(e); toast('Couldn’t open that PDF' + (e && e.name === 'PasswordException' ? ' (it’s password-protected)' : ''), 4500); }
@@ -1941,13 +1947,16 @@ function bkHighlight() {
   const txt = $('#bk-text'); if (!txt) return;
   if (+txt.dataset.page !== pos.page) { txt.dataset.page = pos.page; renderReader(); return; }
   $$('#bk-text span.on').forEach((x) => x.classList.remove('on'));
+  if (b.pages[pos.page]?.[pos.sent]) { const c = bkChunk(b, pos); for (let i = 1; i < c.n && pos.sent + i < b.pages[pos.page].length; i++) $(`#bk-text [data-si="${pos.sent + i}"]`)?.classList.add('on'); }
   const on = $(`#bk-text [data-si="${pos.sent}"]`); if (on) { on.classList.add('on'); const r = on.getBoundingClientRect(), tr = txt.getBoundingClientRect(); if (r.top < tr.top || r.bottom > tr.bottom) on.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   $('#bk-where').textContent = `Page ${pos.page + 1} of ${b.pages.length} · ${bkPct(b)}%`;
   const sk = $('#bk-seek'); sk.value = pos.page; sk.style.setProperty('--p', (pos.page / Math.max(1, b.pages.length - 1)) * 100 + '%');
 }
 function bkSet(b, page, sent) { ls.set('bk:' + b.id, { page, sent }); }
 function bkStep(d) { // move one sentence forward/back, across pages
-  const b = BK.open; let { page, sent } = bkPos(b); sent += d;
+  const b = BK.open; let { page, sent } = bkPos(b);
+  if (d > 1) { let p = { page, sent }; for (let i = 0; i < d && p; i++) p = bkNextPos(b, p); if (!p) return false; bkSet(b, p.page, p.sent); return true; }
+  sent += d;
   while (page < b.pages.length && sent >= (b.pages[page] || []).length) { page++; sent = 0; }
   while (sent < 0 && page > 0) { page--; sent = (b.pages[page] || []).length - 1; }
   if (page >= b.pages.length) return false;
@@ -1967,30 +1976,38 @@ function bkGap(x, studio) {
   const ms = /\n$/.test(t) ? (studio ? 520 : 750) : /[?!]["'”’)\]]*$/.test(t.trim()) ? (studio ? 200 : 420) : /[.…]["'”’)\]]*$/.test(t.trim()) ? (studio ? 140 : 330) : (studio ? 40 : 90);
   return ms / r;
 }
-function bkNextAfter(gen, b, said) {
+const bkDone = (x) => /\n$/.test(x) || /[.!?…:]["'”’)\]]*\s*$/.test(x) || isHeading(x.trim());
+function bkNextPos(b, p) { let { page, sent } = p; sent++; while (page < b.pages.length && sent >= (b.pages[page] || []).length) { page++; sent = 0; } return page < b.pages.length ? { page, sent } : null; }
+// The text to say from position p: one whole sentence, joining pieces that were split mid-sentence.
+function bkChunk(b, p) {
+  let text = b.pages[p.page][p.sent], n = 1, q = p;
+  while (!bkDone(text) && text.length < 450) { q = bkNextPos(b, q); if (!q) break; text = text.trimEnd() + ' ' + b.pages[q.page][q.sent]; n++; }
+  return { text, n };
+}
+function bkNextAfter(gen, b, said, n = 1) {
   setTimeout(() => {
     if (gen !== BK.gen || !BK.speaking) return;
-    if (bkStep(1)) { bkHighlight(); bkSpeak(); }
+    if (bkStep(n)) { bkHighlight(); bkSpeak(); }
     else { const p = bkPos(b); bkSet(b, p.page, b.pages[p.page].length); bkStop(); bkHighlight(); toast('The end'); }
   }, bkGap(said, kkOn()));
 }
-function bkPeek(b, k) { // the next k sentences after the current one
-  let { page, sent } = bkPos(b); const out = [];
-  while (out.length < k) { sent++; while (page < b.pages.length && sent >= (b.pages[page] || []).length) { page++; sent = 0; } if (page >= b.pages.length) break; out.push(b.pages[page][sent]); }
+function bkPeek(b, k) { // the next k chunks after the current one
+  let p = bkPos(b); const out = []; let c = bkChunk(b, p);
+  while (out.length < k) { for (let i = 0; i < c.n && p; i++) p = bkNextPos(b, p); if (!p) break; c = bkChunk(b, p); out.push(c.text); }
   return out;
 }
 function bkSpeak() {
   const b = BK.open; if (!b) return;
   let pos = bkPos(b);
   if (!(b.pages[pos.page] || [])[pos.sent]) { if (!bkStep(0)) { bkStop(); toast('The end'); return; } pos = bkPos(b); }
-  const said = b.pages[pos.page][pos.sent];
-  if (kkOn()) return kkSpeak(b, said);
+  const { text: said, n } = bkChunk(b, pos);
+  if (kkOn()) return kkSpeak(b, said, n);
   if (!window.speechSynthesis) return;
   const gen = ++BK.gen; speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(bkSay(said));
   const v = bkVoice(); if (v) { u.voice = v; u.lang = v.lang; }
   u.rate = ls.get('bkrate', 1) * 0.96; u.pitch = 1;
-  u.onend = () => { if (gen !== BK.gen || !BK.speaking) return; bkNextAfter(gen, b, said); };
+  u.onend = () => { if (gen !== BK.gen || !BK.speaking) return; bkNextAfter(gen, b, said, n); };
   u.onerror = (e) => { if (gen !== BK.gen || e.error === 'interrupted' || e.error === 'canceled') return; bkStop(); toast('Reading stopped'); };
   let started = false; u.onstart = () => { started = true; };
   // Some browsers drop a sentence queued right after stopping the last one: wait a moment, and retry once if it never starts.
@@ -2057,7 +2074,7 @@ function kkGen(text) {
   while (KK.cache.size > 8) KK.cache.delete(KK.cache.keys().next().value);
   return p;
 }
-async function kkSpeak(b, said) {
+async function kkSpeak(b, said, n = 1) {
   const gen = ++BK.gen; kkHush(); bkHighlight();
   if (!KK.ready) bkStatus(ls.get('kkok', 0) ? 'Getting the Studio voice ready…' : 'Downloading the Studio voice… (one time only)');
   let a;
@@ -2069,7 +2086,7 @@ async function kkSpeak(b, said) {
   bkPeek(b, 3).forEach((x) => kkGen(bkSay(x)).catch(() => {})); // get the next sentences ready while this one plays
   const ctx = kkCtx(), buf = ctx.createBuffer(1, a.pcm.length, a.sr); buf.copyToChannel(a.pcm, 0);
   const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); KK.src = src;
-  src.onended = () => { if (KK.src === src) KK.src = null; if (gen !== BK.gen || !BK.speaking) return; bkNextAfter(gen, b, said); };
+  src.onended = () => { if (KK.src === src) KK.src = null; if (gen !== BK.gen || !BK.speaking) return; bkNextAfter(gen, b, said, n); };
   src.start();
 }
 async function kkUse(v) {
@@ -2115,7 +2132,20 @@ function pickDeviceVoice() {
 }
 if (window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => { if (BK.open) renderReader(); });
 audio.addEventListener('play', () => { if (BK.speaking) bkStop(); });
-async function loadBooks() { try { BK.books = (await idb.all('books')) || []; } catch (e) { console.error(e); } renderBooks(); }
+async function loadBooks() {
+  try { BK.books = (await idb.all('books')) || []; } catch (e) { console.error(e); }
+  for (const b of BK.books) if (!b.v) { // added before the reading upgrade: re-split into whole sentences
+    try {
+      const pos = bkPos(b), before = (b.pages[pos.page] || []).slice(0, pos.sent).join(' ').length;
+      let carry = ''; const pages = b.pages.map((ss, i) => { const out = splitSentences((carry ? carry + ' ' : '') + ss.join(' ')); carry = ''; if (i < b.pages.length - 1 && out.length && !bkDone(out[out.length - 1])) carry = out.pop(); return out; });
+      if (carry) pages[pages.length - 1].push(carry);
+      b.pages = pages; b.v = 2; await idb.put('books', b);
+      let acc = 0, sent = 0; const np = pages[pos.page] || []; while (sent < np.length && acc + np[sent].length < before) { acc += np[sent].length + 1; sent++; }
+      bkSet(b, pos.page, Math.min(sent, np.length));
+    } catch (e) { console.error(e); }
+  }
+  renderBooks();
+}
 
 /* ---------- settings ---------- */
 async function renderSettings() {
@@ -2197,7 +2227,7 @@ async function init() {
   updateUI();
 }
 // Effects need a user gesture to start audio processing; build lazily on first play if they were on.
-audio.addEventListener('play', () => { if (fxOn && !actx) { buildGraph(); applyEq(); } if (actx && actx.state === 'suspended') actx.resume(); });
+audio.addEventListener('play', () => { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} if (fxOn && !actx) { buildGraph(); applyEq(); } if (actx && actx.state === 'suspended') actx.resume(); });
 // Detect browsers with no copy-protection support (some in-app browsers), so protected SoundCloud songs can explain themselves.
 (async () => {
   if (window.WebKitMediaKeys || window.ApplePaySession) { S.noDrm = false; return; } // Safari (iPhone/Mac) supports protected audio
