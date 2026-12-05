@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Wavehouse">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-180.png?v=3">
+<link rel="apple-touch-icon" href="icon-180.png?v=4">
 <title>Wavehouse</title>
 <style>
 :root{
@@ -402,6 +402,13 @@ body.reading .ambient i{animation-play-state:paused}
   <section id="v-settings" class="view">
     <div class="top"><h1>Settings</h1></div>
     <div class="card" id="st-storage"></div>
+    <h2>Playlists file</h2>
+    <div class="card">
+      <p class="muted small" style="margin-top:0">Add many playlists at once from one Wavehouse playlists file (.json), or save yours to a file to move them to another device or keep a backup.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="st-imp" class="pill grad">Import playlists file</button><button id="st-exp" class="pill">Save my playlists to a file</button></div>
+      <input type="file" id="pl-file-in" accept=".json,application/json,text/plain" hidden>
+      <p class="muted small" style="margin-bottom:0">The file holds SoundCloud and YouTube links, so importing needs internet. Songs saved from your own files or Discover stay on the device they were added on.</p>
+    </div>
     <h2>Sound quality</h2>
     <div class="card">
       <p><b>Free music from Discover</b></p>
@@ -730,6 +737,7 @@ $('#btn-import').onclick = () => {
   const folders = !isIOS && 'webkitdirectory' in $('#dir-in');
   menu('Add music', [
     { label: 'Add a SoundCloud or YouTube link…', icon: IC.link, fn: askLink },
+    { label: 'Import a playlists file…', icon: IC.queue, fn: () => $('#pl-file-in').click() },
     { label: isIOS ? 'Choose song files…' : 'Choose songs…', icon: IC.file, fn: () => $('#file-in').click() },
     folders && { label: 'Choose a whole folder…', icon: IC.folder, fn: () => $('#dir-in').click() },
   ]);
@@ -841,13 +849,42 @@ async function checkImportLink() {
   let data;
   try { data = m ? JSON.parse(b64urlDecode(m[1])) : await (await fetch(`lists/${f[1]}.json`, { cache: 'no-cache' })).json(); }
   catch { toast(navigator.onLine ? 'That import link looks broken' : 'You need internet to add songs'); return; }
-  const songs = (data.songs || []).map((x) => (Array.isArray(x) ? { url: x[0], title: x[1], artist: x[2] } : x)).filter((x) => x && x.url);
-  if (!songs.length) return;
-  const name = (data.name || '').trim();
-  if (!confirm(`Add ${songs.length} songs${name ? ` and make the playlist “${name}”` : ''}?\n\nThey play from SoundCloud or YouTube, so they need internet.`)) return;
-  const pl = await addManyLinks(songs, name || null);
-  if (pl) { setTab('playlists'); openPl(pl.id); }
+  importPlaylists(data);
 }
+// data: { name, songs } (one playlist) or { playlists: [{ name, songs }, …] }. songs: [[url, title, artist], …]
+async function importPlaylists(data) {
+  const lists = (Array.isArray(data.playlists) ? data.playlists : [data]).map((p) => ({ name: String(p.name || '').trim(), songs: (p.songs || []).map((x) => (Array.isArray(x) ? { url: x[0], title: x[1], artist: x[2] } : x)).filter((x) => x && x.url) })).filter((p) => p.songs.length);
+  if (!lists.length) { toast('No songs found in that file'); return; }
+  const total = lists.reduce((a, p) => a + p.songs.length, 0);
+  const what = lists.length === 1 ? (lists[0].name ? `the playlist “${lists[0].name}”` : '') : `${lists.length} playlists (${lists.map((p) => p.name || 'Untitled').join(', ')})`;
+  if (!confirm(`Add ${total} songs${what ? ' and ' + what : ''}?\n\nThey play from SoundCloud or YouTube, so they need internet. This can take a minute or two.`)) return;
+  let pl = null;
+  for (let i = 0; i < lists.length; i++) {
+    if (lists.length > 1) toast(`Playlist ${i + 1} of ${lists.length}: ${lists[i].name}…`, 0);
+    pl = (await addManyLinks(lists[i].songs, lists[i].name || null)) || pl;
+  }
+  if (lists.length > 1) toast(`Done: ${lists.length} playlists added`, 4000);
+  setTab('playlists'); if (lists.length === 1 && pl) openPl(pl.id);
+}
+async function importPlaylistsFile(file) {
+  if (!file) return;
+  let data; try { data = JSON.parse(await file.text()); } catch { toast('That isn’t a Wavehouse playlists file'); return; }
+  importPlaylists(data);
+}
+function exportPlaylists() {
+  const row = (s) => [s.link, s.title, s.artist];
+  const playlists = sortedPlaylists().map((p) => ({ name: p.name, songs: p.songIds.map(byId).filter((s) => s && s.link).map(row) })).filter((p) => p.songs.length);
+  const inPl = new Set(S.playlists.flatMap((p) => p.songIds)), loose = S.songs.filter((s) => s.link && !inPl.has(s.id)).map(row);
+  if (loose.length) playlists.push({ name: 'Other songs', songs: loose });
+  if (!playlists.length) { toast('No SoundCloud or YouTube songs to save yet'); return; }
+  const blob = new Blob([JSON.stringify({ wavehouse: 1, playlists }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wavehouse-playlists.json'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(isIOS ? 'Tap Download, then find it in the Files app under Downloads' : 'Saved wavehouse-playlists.json', 5000);
+}
+$('#st-imp').onclick = () => $('#pl-file-in').click();
+$('#st-exp').onclick = exportPlaylists;
+$('#pl-file-in').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; importPlaylistsFile(f); });
 async function askLink() {
   const raw = prompt('Paste a SoundCloud or YouTube song link (or several, separated by spaces)\n(In SoundCloud or YouTube tap Share, then Copy link)', '');
   if (!raw || !raw.trim()) return;
