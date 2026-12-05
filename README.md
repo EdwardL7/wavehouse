@@ -25,7 +25,7 @@ Each device keeps its own library. Nothing is uploaded anywhere.
 | `index.html` | The whole app (styles and code inside) |
 | `sw.js` | Lets the app open with no internet |
 | `manifest.json` | App name and icons for "Add to Home Screen" |
-| `icon.svg`, `icon-192.png`, `icon-512.png` | App icons (`make_icons.py` redraws the PNGs) |
+| `icon-180.png`, `icon-192.png`, `icon-512.png` | App icons (blue record with tone arm) |
 | `lists/*.json` | Ready-made playlists for one-tap import (`#list=country`, `#list=house`, `#list=cartel`) |
 | `wavehouse-playlists.json`, `lists/all.json` | All the ready-made playlists in one file. Import it in Settings → Playlists file (or open `#list=all`) |
 | `lists/fixes.json` | SoundCloud links that only play a 30-second preview (full song is for SoundCloud Go+), mapped to the official YouTube upload. Songs already in the library switch over automatically on start-up |

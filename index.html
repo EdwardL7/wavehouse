@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Wavehouse">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-180.png?v=4">
+<link rel="icon" href="icon-192.png?v=5" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png?v=5">
 <title>Wavehouse</title>
 <style>
 :root{
@@ -405,7 +405,8 @@ body.reading .ambient i{animation-play-state:paused}
     <h2>Playlists file</h2>
     <div class="card">
       <p class="muted small" style="margin-top:0">Add many playlists at once from one Wavehouse playlists file (.json), or save yours to a file to move them to another device or keep a backup.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="st-imp" class="pill grad">Import playlists file</button><button id="st-exp" class="pill">Save my playlists to a file</button></div>
+      <button id="st-all" class="pill grad" style="width:100%;justify-content:center;margin-bottom:10px">Add all my playlists (Cartel, Country, House)</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="st-imp" class="pill">Import playlists file</button><button id="st-exp" class="pill">Save my playlists to a file</button></div>
       <input type="file" id="pl-file-in" accept=".json,application/json,text/plain" hidden>
       <p class="muted small" style="margin-bottom:0">The file holds SoundCloud and YouTube links, so importing needs internet. Songs saved from your own files or Discover stay on the device they were added on.</p>
     </div>
@@ -883,6 +884,10 @@ function exportPlaylists() {
   toast(isIOS ? 'Tap Download, then find it in the Files app under Downloads' : 'Saved wavehouse-playlists.json', 5000);
 }
 $('#st-imp').onclick = () => $('#pl-file-in').click();
+$('#st-all').onclick = async () => { // the ready-made playlists, straight from this site: no file needed
+  try { const r = await fetch('lists/all.json', { cache: 'no-cache' }); if (!r.ok) throw 0; importPlaylists(await r.json()); }
+  catch { toast(navigator.onLine ? 'Couldn’t load the playlists. Try again in a moment.' : 'You need internet to add playlists'); }
+};
 $('#st-exp').onclick = exportPlaylists;
 $('#pl-file-in').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; importPlaylistsFile(f); });
 async function askLink() {
@@ -1657,7 +1662,7 @@ async function saveIA(it, quiet) {
 /* ---------- playlists ---------- */
 function renderPlaylists() {
   const box = $('#pl-list');
-  if (!S.playlists.length) { box.innerHTML = '<div class="empty"><div class="big"></div><b>No playlists yet</b>Tap <b>New</b> to make one, then use ⋯ on any song to add it.</div>'; }
+  if (!S.playlists.length) { box.innerHTML = '<div class="empty"><div class="big"></div><b>No playlists yet</b>Tap <b>New</b> to make one, then use ⋯ on any song to add it.<br><br><button class="pill grad" onclick="document.getElementById(\'st-all\').click()">Add my playlists (Cartel, Country, House)</button></div>'; }
   else box.innerHTML = sortedPlaylists().map((p) => plRow(p, true)).join('');
   if (S.openPl) renderPlDetail();
 }
